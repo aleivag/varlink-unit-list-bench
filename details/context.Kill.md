@@ -1,0 +1,28 @@
+# `context.Kill`
+
+[← all fields](../data/fields.md#inside-contextkill) · [README](../README.md)
+
+| | |
+|---|---:|
+| µs/unit | 4.9 |
+| units with it | 887 of 1000 |
+| fields in the object | 7 |
+| syscalls per unit | 0 |
+
+## What it shows
+
+The `KillContext`: how the unit's processes are stopped. That covers
+`KillMode`, the kill, restart-kill, final-kill and watchdog signals, and
+whether `SIGHUP` and `SIGKILL` are sent.
+
+Units that run processes have one: services, mounts, swaps, sockets and
+scopes.
+
+## Why it costs what it costs
+
+All 7 fields are always emitted, and each is an enum, a signal name or a
+boolean built in memory, at 0.4–0.6 µs each. With the object itself, that's
+under 5 µs/unit.
+
+It's listed here because it's one of the seven nested objects, not because
+it's expensive.

@@ -1,0 +1,9 @@
+{
+  "date": "2026-12-15T19:10:20Z",
+  "systemd": "https://github.com/aleivag/systemd @ b39ce1049df2761a99e72623bd9fe7b9311109d3",
+  "patches": "0001-bench-inner-field-filter.patch",
+  "buildtype": "debugoptimized",
+  "kernel": "6.16.1-0_fbk5_0_g0e127f210adc",
+  "cpu": "AMD EPYC-Genoa Processor",
+  "cpus": "96"
+}

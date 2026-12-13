@@ -1,0 +1,140 @@
+Measurement-only hack, not meant for upstream.
+
+Lets the benchmark reduce the ServiceRuntime, ServiceContext, CGroupRuntime,
+CGroupContext, KillContext and ExecContext objects in io.systemd.Unit.List()
+replies to a chosen set of inner fields, so the cost of each inner field can be
+measured on its own. On every List() call the manager reads the file named by
+$SYSTEMD_BENCH_INNER_FILTER_FILE: one field name per line. If the variable is
+unset or the file is missing or empty, nothing is filtered.
+
+Applies on top of the io.systemd.Unit.List() 'fields' series (systemd PR
+#45017), which provides json_buildo_filtered().
+
+diff --git a/src/core/varlink-cgroup.c b/src/core/varlink-cgroup.c
+index b7731a6e3b..3f1b2cf26e 100644
+--- a/src/core/varlink-cgroup.c
++++ b/src/core/varlink-cgroup.c
+@@ -252,8 +252,7 @@ int unit_cgroup_context_build_json(sd_json_variant **ret, const char *name, void
+          * If it make sense to place a property into a config/unit file it belongs to Context.
+          * Otherwise it's a 'Runtime'. */
+ 
+-        return sd_json_buildo(
+-                        ret,
++        return json_buildo_filtered(ret, bench_inner_filter,
+ 
+                         JSON_BUILD_PAIR_STRING_NON_EMPTY("Slice", unit_slice_name(u)),
+ 
+@@ -564,8 +563,7 @@ int unit_cgroup_runtime_build_json(sd_json_variant **ret, const char *name, void
+                 return 0;
+         }
+ 
+-        return sd_json_buildo(
+-                        ret,
++        return json_buildo_filtered(ret, bench_inner_filter,
+ 
+                         /* ID */
+                         JSON_BUILD_PAIR_UNSIGNED_NON_ZERO("ID", crt->cgroup_id),
+diff --git a/src/core/varlink-common.h b/src/core/varlink-common.h
+index 13609dd4ac..11e1f8d732 100644
+--- a/src/core/varlink-common.h
++++ b/src/core/varlink-common.h
+@@ -101,3 +101,6 @@ int varlink_apply_usec_empty_on_infinity(Unit *u, const char *name, usec_t *p, u
+         }
+ 
+ int varlink_verify_manage_units_async(sd_varlink *link, Manager *manager, const UnitPolkitDetails *details);
++
++/* Measurement-only hack, never to be pushed. */
++extern char **bench_inner_filter;
+diff --git a/src/core/varlink-execute.c b/src/core/varlink-execute.c
+index 2e7bcd7630..6ec8500e12 100644
+--- a/src/core/varlink-execute.c
++++ b/src/core/varlink-execute.c
+@@ -834,8 +834,7 @@ int unit_exec_context_build_json(sd_json_variant **ret, const char *name, void *
+                 return 0;
+         }
+ 
+-        return sd_json_buildo(
+-                        ASSERT_PTR(ret),
++        return json_buildo_filtered(ASSERT_PTR(ret), bench_inner_filter,
+ 
+                         /* Paths */
+                         JSON_BUILD_PAIR_STRV_NON_EMPTY("ExecSearchPath", c->exec_search_path),
+diff --git a/src/core/varlink-kill.c b/src/core/varlink-kill.c
+index aae136b06e..15c662aad7 100644
+--- a/src/core/varlink-kill.c
++++ b/src/core/varlink-kill.c
+@@ -22,8 +22,7 @@ int unit_kill_context_build_json(sd_json_variant **ret, const char *name, void *
+                 return 0;
+         }
+ 
+-        return sd_json_buildo(
+-                        ret,
++        return json_buildo_filtered(ret, bench_inner_filter,
+                         JSON_BUILD_PAIR_ENUM("KillMode", kill_mode_to_string(c->kill_mode)),
+                         SD_JSON_BUILD_PAIR_STRING("KillSignal", signal_to_string(c->kill_signal)),
+                         SD_JSON_BUILD_PAIR_STRING("RestartKillSignal", signal_to_string(restart_kill_signal(c))),
+diff --git a/src/core/varlink-service.c b/src/core/varlink-service.c
+index d7277ca91f..05f70f153a 100644
+--- a/src/core/varlink-service.c
++++ b/src/core/varlink-service.c
+@@ -115,8 +115,7 @@ static int refresh_on_reload_build_json(sd_json_variant **ret, const char *name,
+ int service_context_build_json(sd_json_variant **ret, const char *name, void *userdata) {
+         Service *s = ASSERT_PTR(SERVICE(userdata));
+ 
+-        return sd_json_buildo(
+-                        ASSERT_PTR(ret),
++        return json_buildo_filtered(ASSERT_PTR(ret), bench_inner_filter,
+                         JSON_BUILD_PAIR_ENUM("Type", service_type_to_string(s->type)),
+                         JSON_BUILD_PAIR_ENUM("ExitType", service_exit_type_to_string(s->exit_type)),
+                         JSON_BUILD_PAIR_ENUM("Restart", service_restart_to_string(s->restart)),
+@@ -164,8 +163,7 @@ int service_runtime_build_json(sd_json_variant **ret, const char *name, void *us
+         Unit *u = ASSERT_PTR(userdata);
+         Service *s = ASSERT_PTR(SERVICE(u));
+ 
+-        return sd_json_buildo(
+-                        ASSERT_PTR(ret),
++        return json_buildo_filtered(ASSERT_PTR(ret), bench_inner_filter,
+                         SD_JSON_BUILD_PAIR_CONDITION(pidref_is_set(&s->main_pid), "MainPID", JSON_BUILD_PIDREF(&s->main_pid)),
+                         SD_JSON_BUILD_PAIR_CONDITION(pidref_is_set(&s->control_pid), "ControlPID", JSON_BUILD_PIDREF(&s->control_pid)),
+                         JSON_BUILD_PAIR_STRING_NON_EMPTY("StatusText", s->status_text),
+diff --git a/src/core/varlink-unit.c b/src/core/varlink-unit.c
+index 166e2949aa..ca2e14a445 100644
+--- a/src/core/varlink-unit.c
++++ b/src/core/varlink-unit.c
+@@ -27,6 +27,7 @@
+ #include "unit.h"
+ #include "varlink-automount.h"
+ #include "varlink-cgroup.h"
++#include "fileio.h"
+ #include "varlink-common.h"
+ #include "varlink-execute.h"
+ #include "varlink-idl-util.h"
+@@ -692,6 +693,19 @@ static int lookup_unit_by_parameters(
+         return !!unit;
+ }
+ 
++char **bench_inner_filter = NULL;
++
++static void bench_inner_filter_reload(void) {
++        _cleanup_free_ char *t = NULL;
++        const char *path;
++
++        bench_inner_filter = strv_free(bench_inner_filter);
++        path = getenv("SYSTEMD_BENCH_INNER_FILTER_FILE");
++        if (!path || read_full_file(path, &t, NULL) < 0 || isempty(strstrip(t)))
++                return;
++        bench_inner_filter = strv_split_newlines(t);
++}
++
+ int vl_method_list_units(sd_varlink *link, sd_json_variant *parameters, sd_varlink_method_flags_t flags, void *userdata) {
+         static const sd_json_dispatch_field dispatch_table[] = {
+                 { "name",         SD_JSON_VARIANT_STRING,        json_dispatch_const_unit_name, offsetof(ListUnitsParameters, lookup.name),          0 /* allows UNIT_NAME_PLAIN | UNIT_NAME_INSTANCE */ },
+@@ -702,6 +716,8 @@ int vl_method_list_units(sd_varlink *link, sd_json_variant *parameters, sd_varli
+                 {}
+         };
+ 
++        bench_inner_filter_reload();
++
+         Manager *manager = ASSERT_PTR(userdata);
+         _cleanup_(list_units_parameters_done) ListUnitsParameters p = {
+                 .lookup.pidref = PIDREF_NULL,
