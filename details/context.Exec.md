@@ -4,8 +4,8 @@
 
 | | |
 |---|---:|
-| µs/unit | 184.8 |
-| units with it | 886 of 1000 |
+| µs/unit | 99.8 |
+| units with it | 916 of 1000 |
 | fields in the object | 140 |
 | syscalls per unit | ~26 |
 
@@ -21,29 +21,29 @@ The `ExecContext`: how the unit's processes are set up.
 - credentials, logging, runtime/state/cache/logs directories
 - image policies
 
-Services, mounts, swaps and sockets have one. Here those are the 793 services,
-77 mounts and 16 swaps.
+Services, mounts, swaps and sockets have one. Here those are the 887 services,
+25 mounts and 4 swaps.
 
 ## Why it costs what it costs
 
 Mostly because the object is big and most of it is always emitted.
 
-- **Many small fields.** 57 of the 140 fields are emitted for nearly every
+- **Many small fields.** 58 of the 140 fields are emitted for nearly every
   unit even when unset, because they report their default (`ProtectSystem:
-  "no"`, `PrivateTmp: false`, ...). Each costs 1.6–3.5 µs, 118 µs together.
+  "no"`, `PrivateTmp: false`, ...). Each costs 0.8–2.4 µs, 76 µs together.
   Those values are pure in-memory JSON building.
-- **`Limits`, 20.5 µs.** It emits all 16 rlimits, soft and hard.
+- **`Limits`, 15.5 µs.** It emits all 16 rlimits, soft and hard.
   - For every rlimit that neither the unit nor the manager defaults set, it
     calls `getrlimit()` on the manager itself. That's 14 `prlimit64` calls
     per unit here.
   - It builds the object with `sd_json_variant_merge_objectbo()` once per
     rlimit, copying the growing object 16 times.
-- **`CapabilityBoundingSet`, 12.8 µs.** The default bounding set is all
+- **`CapabilityBoundingSet`, 11.6 µs.** The default bounding set is all
   capabilities, emitted as an array of about 41 strings.
 - **`RootImagePolicy`, `MountImagePolicy`, `ExtensionImagePolicy`, about
-  5 µs each.** Each is formatted as a long policy string
+  3.8 µs each.** Each is formatted as a long policy string
   (`root=verity+signed+…:usr=…`) on every call.
-- **`RestrictNamespaces`, `DelegateNamespaces`, about 3.4 µs each.** Lists of
+- **`RestrictNamespaces`, `DelegateNamespaces`, about 2 µs each.** Lists of
   namespace names.
 - **Fallbacks to the manager's own settings.** Several unset values are
   reported as what the manager itself has. They are read from the kernel for
@@ -57,22 +57,28 @@ Mostly because the object is big and most of it is always emitted.
   | `CPUSchedulingPolicy`, `CPUSchedulingPriority` | `sched_getscheduler()`, `sched_getparam()` |
   | `IOSchedulingClass`, `IOSchedulingPriority` | `ioprio_get()` |
 
-## Why the inner fields add up to less (168 vs 185)
+## Why the inner fields don't add up to the whole (115 vs 100)
 
-The measurement patch filters the *output* of
-`sd_json_buildo()`. The arguments are still evaluated, and most of the
-fallbacks above are plain function arguments (`exec_context_get_nice(c)`, ...),
-so they run on every unit whatever inner field is requested.
+The measurement patch filters the *output* of `sd_json_buildo()`, and two
+effects pull in opposite directions:
 
-Their cost is part of the "empty object" baseline, not of any field. That
-work, plus the cost of the object itself, is the 17 µs/unit gap. Callbacks
-(`Limits`, `CapabilityBoundingSet`, ...) only run when their field is emitted,
-so their cost is attributed correctly.
+- **Work in the baseline.** The arguments are still evaluated, and most of
+  the fallbacks above are plain function arguments
+  (`exec_context_get_nice(c)`, ...), so they run on every unit whatever inner
+  field is requested. Their cost is part of the "empty object" baseline, not
+  of any field. Callbacks (`Limits`, `CapabilityBoundingSet`, ...) only run
+  when their field is emitted, so their cost is attributed correctly.
+- **A fixed cost in every row.** Each field is measured alone, so each row
+  also pays for the object being non-empty, which the whole object pays only
+  once. With about 60 emitted fields, that adds up.
+
+Here the second effect wins, and the 140 rows add up to 115 µs/unit, against
+100 for the whole object.
 
 ## Notes
 
 - **No single field to drop.** `Limits` and `CapabilityBoundingSet` together
-  are 18 % of the object. The rest is spread over dozens of fields, so
+  are 27 % of the object. The rest is spread over dozens of fields, so
   skipping the whole object saves far more than filtering inside it.
 - **Some work is the same for every unit.** The fallbacks (`getrlimit`,
   `getpriority`, coredump filter, ...) return the manager's own values, which

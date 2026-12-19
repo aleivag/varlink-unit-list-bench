@@ -9,9 +9,9 @@ one field at a time.
 - [Reproducing](#reproducing)
 - [Results](#results) ([every field: data/fields.md](data/fields.md))
   - [Top-level fields](#top-level-fields)
-  - [runtime.CGroup](#runtimecgroup)
-  - [context.Exec](#contextexec)
   - [runtime.NeedDaemonReload](#runtimeneeddaemonreload)
+  - [context.Exec](#contextexec)
+  - [runtime.CGroup](#runtimecgroup)
   - [runtime.Service and context.Service](#runtimeservice-and-contextservice)
   - [Takeaways](#takeaways)
 - [Field details](#field-details)
@@ -25,8 +25,8 @@ one field at a time.
   patch lets the benchmark cut the big nested objects (`context.Exec`,
   `runtime.CGroup`, ...) down to a single inner field.
 - **The test manager.** The new `systemd` runs as a throwaway user manager,
-  as a transient service of your own user manager. There's no VM, container
-  or root.
+  as a transient service of your own user manager. It needs no VM,
+  container or root.
   - It has the normal user unit search path, the same 17 directories as
     any user manager.
   - It runs in its own mount and user namespace (`PrivateUsers=`,
@@ -65,88 +65,116 @@ UNITS=2000 ROUNDS=11 ./run.sh           # any value in config.sh can be overridd
 `run.sh` calls the steps in `scripts/` in order: fetch, build, start manager,
 bench, report, and stop manager on exit.
 
+The `IO*` counters of `runtime.CGroup` are only emitted for units with
+`IOAccounting=yes`, which is off by default. The published run turns it on for
+every unit with a drop-in that the test manager reads:
+
+```sh
+sudo mkdir -p /etc/systemd/user.conf.d
+printf '[Manager]\nDefaultIOAccounting=yes\n' | sudo tee /etc/systemd/user.conf.d/90-io-accounting.conf
+```
+
+A stock distribution VM works fine. The published run used Fedora 45 in a
+[Lima](https://lima-vm.io/) VM on a Mac.
+
 ## Results
 
 Note: the full field-by-field details are in [`data/fields.md`](data/fields.md).
-A full `List()` of the 1000 units takes 1116 ms. Asking for `context.ID`
-alone takes 5 ms. The sections below go through the expensive fields.
+A full `List()` of the 1000 units takes 607 ms. Asking for `context.ID`
+alone takes 6 ms. The sections below go through the expensive fields.
 
-A sample run from 2026-12-15 is in [`data/`](data): the full per-field tables with
+A sample run from 2026-12-18 is in [`data/`](data): the full per-field tables with
 how many units carry each field ([`report.md`](data/report.md)), the raw
-numbers (`bench.json`) and the environment (`meta.json`). It used an AMD EPYC
-Genoa VM with 96 vCPUs and kernel 6.16.
+numbers (`bench.json`) and the environment (`meta.json`). It used a stock
+Fedora 45 (kernel 7.2, arm64) in a Lima VM with 8 vCPUs on an Apple M4 Pro,
+with `DefaultIOAccounting=yes`.
 
 ### Top-level fields
 
 | field | µs/unit | units with it |
 |---|---:|---:|
-| [`runtime.NeedDaemonReload`](details/runtime.NeedDaemonReload.md) | 363.3 | 1000 |
-| [`runtime.CGroup`](details/runtime.CGroup.md) | 260.3 | 795 |
-| [`context.Exec`](details/context.Exec.md) | 184.8 | 886 |
-| [`context.CGroup`](details/context.CGroup.md) | 31.8 | 889 |
-| [`context.Service`](details/context.Service.md) | 20.9 | 793 |
-| [`runtime.Service`](details/runtime.Service.md) | 18.4 | 793 |
-| [`context.Kill`](details/context.Kill.md) | 4.9 | 887 |
-| [the other 106 fields](data/fields.md#top-level-fields) | 0–3.7 each, 118.2 together | |
+| [`runtime.NeedDaemonReload`](details/runtime.NeedDaemonReload.md) | 260.2 | 1000 |
+| [`context.Exec`](details/context.Exec.md) | 99.8 | 916 |
+| [`runtime.CGroup`](details/runtime.CGroup.md) | 89.6 | 890 |
+| [`context.CGroup`](details/context.CGroup.md) | 19.8 | 919 |
+| [`context.Service`](details/context.Service.md) | 14.2 | 887 |
+| [`runtime.Service`](details/runtime.Service.md) | 13.0 | 887 |
+| [`context.Kill`](details/context.Kill.md) | 3.3 | 917 |
+| [the other 106 fields](data/fields.md#top-level-fields) | 0–2.6 each, 78.2 together | |
 
-Six fields make up about 88 % of the cost: `NeedDaemonReload`, `runtime.CGroup`,
-`context.Exec`, `context.CGroup` and the two Service structs. Everything
+Six fields make up about 86 % of the cost: `NeedDaemonReload`, `context.Exec`,
+`runtime.CGroup`, `context.CGroup` and the two Service structs. Everything
 else is a few µs at most: names, states, timestamps and dependency lists.
-
-### runtime.CGroup
-
-[Details](details/runtime.CGroup.md).
-
-Total 260 µs/unit. Almost all of it is 15 fields that each read a cgroupfs
-file per unit, at 9–46 µs each:
-
-- `MemoryAvailable` costs 46.0 µs. It also takes the memory limits of every
-  slice above the unit into account.
-- `EffectiveTasksMax` costs 21.9 µs.
-- `CPUUsageNSec` and the four `IO*` counters cost 18–20 µs each.
-- `MemoryCurrent`, `MemoryPeak`, the swap and zswap counters, `TasksCurrent`
-  and `EffectiveMemoryMax/High` cost about 9–15 µs each.
-
-The fields that come from memory are cheap: `ID` costs 0.7 µs and `Path`
-1.2 µs. Asking for the cgroup of a unit is cheap; asking for its resource
-usage is not.
-
-### context.Exec
-
-[Details](details/context.Exec.md).
-
-Total 185 µs/unit. Unlike `runtime.CGroup`, the cost is spread out:
-
-- `Limits` (the 16 `rlimit`s) costs 20.5 µs and `CapabilityBoundingSet`
-  12.8 µs.
-- The three image policies cost about 5 µs each.
-- 57 more of the 140 fields are emitted for nearly every unit. Most are enums
-  and booleans such as `ProtectSystem` or `PrivateTmp`, and they cost
-  1.6–3.5 µs each, 118 µs together.
-
-There is no single field to drop here. The cost is simply that `ExecContext`
-is large and most of it is always emitted.
 
 ### runtime.NeedDaemonReload
 
 [Details](details/runtime.NeedDaemonReload.md).
 
-363.3 µs/unit, for a boolean that was `false` on every unit.
+260.2 µs/unit, for a boolean that was `false` on every unit.
 
 For each unit, the manager looks for drop-in directories under every
 directory of the unit search path, bypassing its cache, and stats the unit
-file and its drop-ins. That's about 820 syscalls per unit with the 17
+file and its drop-ins. That's about 770 syscalls per unit with the 17
 directories of a user manager; most probe directories that don't exist. This
-field alone is about a third of a full `List()`, more than any other field.
+field alone is about 43 % of a full `List()`, more than any other field.
+
+### context.Exec
+
+[Details](details/context.Exec.md).
+
+Total 100 µs/unit. The cost is spread out:
+
+- `Limits` (the 16 `rlimit`s) costs 15.5 µs and `CapabilityBoundingSet`
+  11.6 µs.
+- The three image policies cost about 3.8 µs each.
+- 58 more of the 140 fields are emitted for nearly every unit. Most are enums
+  and booleans such as `ProtectSystem` or `PrivateTmp`, and they cost
+  0.8–2.4 µs each, 76 µs together.
+
+There is no single field to drop here. The cost is simply that `ExecContext`
+is large and most of it is always emitted.
+
+### runtime.CGroup
+
+[Details](details/runtime.CGroup.md).
+
+Total 90 µs/unit. Almost all of it is 15 counters, and each one has the same
+price: **opening and reading a file**. Every counter is read from cgroupfs or
+`/proc` on every call, for every unit, with no caching:
+
+- `MemoryAvailable` costs 18.8 µs. It opens 4 files per unit: the
+  `memory.current` of the unit and of every slice above it, and
+  `/proc/1/cgroup`.
+- `EffectiveTasksMax` costs 16.3 µs. It opens 6 files per unit:
+  `threads-max`, `pid_max` and `/proc/1/cgroup`, twice.
+- `MemoryCurrent`, `MemoryPeak`, the swap and zswap counters, `TasksCurrent`,
+  `CPUUsageNSec` and the four `IO*` counters each open one file, and cost
+  5.3–7.6 µs each. The four `IO*` counters each read the same `io.stat`.
+- `EffectiveMemoryMax/High` cost 5.5 µs each, for `/proc/1/cgroup` and a
+  failed open of the root `memory.max`.
+
+Each file is 4–6 syscalls (`openat`, `fstat`, `ioctl`, `read`, `close`), and
+each `openat` walks the full cgroupfs path, 11 components deep here. In a
+profile of a `List()` that asks only for `runtime.CGroup`, 57 % of the
+manager's time is spent in syscalls, 29 % in `openat` alone. The fields that
+come from memory are cheap: `ID` costs 0.4 µs and `Path` 1.0 µs. Asking for
+the cgroup of a unit is cheap; asking for its resource usage is not.
+
+Because the price is file opens, anything that runs on every open adds to it
+directly. Programs that hook file opens, such as BPF programs that check or
+restrict file access, run once for each of the 23 files opened per unit. On
+another machine with such programs, `runtime.CGroup` cost 260 µs/unit, about
+3× what it costs here, while the median field cost only about 1.5× more
+there, which is the difference in CPU speed.
 
 ### runtime.Service and context.Service
 
 [Details](details/runtime.Service.md), [details](details/context.Service.md).
 
-These are cheap: 18.4 and 20.9 µs/unit.
+These are cheap: 13.0 and 14.2 µs/unit.
 
-- The biggest fields are `ExecStartStatus` (3.4), `ExecMain` (3.4) and
-  `ExecStart` (4.5), the objects with the command line, PIDs, exit status and
+- The biggest fields are `ExecStartStatus` (2.5), `ExecMain` (2.5) and
+  `ExecStart` (3.6), the objects with the command line, PIDs, exit status and
   timestamps.
 - The other `Exec*Status` fields cost nothing here only because the test
   services have no `ExecStartPre=`, `ExecStop=`, etc. A field is omitted when
@@ -155,12 +183,14 @@ These are cheap: 18.4 and 20.9 µs/unit.
 ### Takeaways
 
 - A client that needs only names and states pays about 5–10 µs per unit. The
-  full reply costs about 1100 µs per unit.
-- Leaving out `runtime.NeedDaemonReload`, `runtime.CGroup` and
-  `context.Exec` saves about 72 % of a full `List()`.
-- Inside `runtime.CGroup`, the expensive part is the resource counters (the
-  cgroupfs reads). The cgroup ID and path are almost free, so being able to
-  ask for just those would pay off.
+  full reply costs about 600 µs per unit.
+- `runtime.NeedDaemonReload` alone is about 43 % of a full `List()`.
+  Leaving out `runtime.NeedDaemonReload`, `context.Exec` and
+  `runtime.CGroup` saves about 74 %.
+- Inside `runtime.CGroup`, the expensive part is the resource counters, and
+  each of them is a file open and read. The cgroup ID and path are almost
+  free, so being able to ask for just those would pay off, even more on
+  machines where programs hook file opens.
 - Inside `context.Exec`, the cost is spread over many small fields. Filtering
   individual fields there gains little compared to skipping the whole
   object.
@@ -173,38 +203,52 @@ syscalls), and the syscall counts from `strace -c` on the test manager:
 
 | page | µs/unit | where the time goes |
 |---|---:|---|
-| [runtime.NeedDaemonReload](details/runtime.NeedDaemonReload.md) | 363 | probes every drop-in directory candidate on the unit search path |
-| [runtime.CGroup](details/runtime.CGroup.md) | 260 | reads 24 cgroupfs and `/proc` files per unit |
-| [context.Exec](details/context.Exec.md) | 185 | 140 fields; `Limits` calls `getrlimit()` 14×; fallbacks query the manager's own settings |
-| [context.CGroup](details/context.CGroup.md) | 32 | about 20 always-emitted settings, pure JSON |
-| [context.Service](details/context.Service.md) | 21 | command lines plus 16 always-emitted settings |
-| [runtime.Service](details/runtime.Service.md) | 18 | exec status objects; `MainPID` costs a `name_to_handle_at()` |
-| [context.Kill](details/context.Kill.md) | 5 | 7 scalars |
+| [runtime.NeedDaemonReload](details/runtime.NeedDaemonReload.md) | 260 | probes every drop-in directory candidate on the unit search path |
+| [context.Exec](details/context.Exec.md) | 100 | 140 fields; `Limits` calls `getrlimit()` 14×; fallbacks query the manager's own settings |
+| [runtime.CGroup](details/runtime.CGroup.md) | 90 | opens and reads 23 cgroupfs and `/proc` files per unit |
+| [context.CGroup](details/context.CGroup.md) | 20 | about 20 always-emitted settings, pure JSON |
+| [context.Service](details/context.Service.md) | 14 | command lines plus 16 always-emitted settings |
+| [runtime.Service](details/runtime.Service.md) | 13 | exec status objects; `MainPID` costs a `name_to_handle_at()` |
+| [context.Kill](details/context.Kill.md) | 3 | 7 scalars |
 
 ## Caveats
 
 - **Not fully isolated from the host.**
-  - The mount, device and swap units (about 190 here) come from the host and
+  - The mount, device and swap units (about 100 here) come from the host and
     count towards the 1000. Mount and swap units have their own
     `context.Exec` and `context.CGroup`.
   - The host's kernel and CPUs are shared, so other load adds noise.
   - Values within a few tenths of a µs of zero are noise.
+  - Three runs in the same VM gave the same order. The big top-level fields
+    moved by a few percent between runs; single `runtime.CGroup` counters
+    moved by up to about 30 %.
 - **This is a user manager, not PID 1.** The system manager lists a different
   mix of units, and its services usually have much bigger `ExecContext`s. The
   per-field costs carry over; the totals depend on the units.
 - **Syscall fields depend on the machine.** `runtime.CGroup` and
   `runtime.NeedDaemonReload` depend on the kernel and filesystem more than
   on the build.
+  - `runtime.CGroup` is mostly file opens and reads, so programs that hook
+    file opens (such as BPF programs that check or restrict file access) make
+    it much more expensive. On one such machine it cost about 3× more than
+    here, against about 1.5× for the median field.
+  - `runtime.NeedDaemonReload` makes even more syscalls, but its probes are
+    lookups that fail with `ENOENT` or `O_PATH` opens. Neither runs the
+    file-open hooks, so those programs barely affect it.
 - **The patch is a measurement hack.** It is not what #45017 proposes; the PR
   filters only top-level fields.
 - **The inner-field filter only filters the output.**
   - Values that the C code computes as plain arguments to `sd_json_buildo()`
     are computed whether or not they are emitted, so their cost lands in the
     section's "empty object" baseline instead of on a field.
-  - That's why the inner fields of `context.Exec` add up to 168 µs/unit
-    against 185 for the whole object.
   - Callbacks only run when their field is emitted, so their cost is
     attributed correctly.
+  - Each inner field is measured alone, so each row also carries the fixed
+    cost of a non-empty object, which the whole object pays only once.
+  - The two effects pull in opposite directions, so the rows of a section
+    don't add up to its top-level cost. Here they add up to more:
+    115 µs/unit against 100 for `context.Exec`, and 121 against 90 for
+    `runtime.CGroup`.
 - **The pinned commit may move.** `SYSTEMD_REF` in `config.sh` points at the
   #45017 branch of `aleivag/systemd`. If that branch is rewritten, point it
   at a commit that still exists.

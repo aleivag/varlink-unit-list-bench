@@ -4,8 +4,8 @@
 
 | | |
 |---|---:|
-| µs/unit | 20.9 |
-| units with it | 793 of 1000 |
+| µs/unit | 14.2 |
+| units with it | 887 of 1000 |
 | fields in the object | 44 |
 | syscalls per unit | 0 |
 
@@ -28,12 +28,12 @@ It's pure in-memory JSON building with no syscalls.
 
 | field | µs/unit | why |
 |---|---:|---|
-| `ExecStart` | 4.5 | an array of command objects: `path`, `arguments`, flags |
-| 16 enums, booleans and timeouts (`Type`, `ExitType`, `Restart`, `RestartMode`, `TimeoutStartUSec`, `TimeoutStopUSec`, `*FailureMode`, `NotifyAccess`, `OOMPolicy`, `ReloadSignal`, `RemainAfterExit`, `GuessMainPID`, `RootDirectoryStartOnly`, `FileDescriptorStorePreserve`, `RestartUSec`) | 0.6–0.9 each | always emitted, even at their default |
+| `ExecStart` | 3.6 | an array of command objects: `path`, `arguments`, flags |
+| 16 enums, booleans and timeouts (`Type`, `ExitType`, `Restart`, `RestartMode`, `TimeoutStartUSec`, `TimeoutStopUSec`, `*FailureMode`, `NotifyAccess`, `OOMPolicy`, `ReloadSignal`, `RemainAfterExit`, `GuessMainPID`, `RootDirectoryStartOnly`, `FileDescriptorStorePreserve`, `RestartUSec`) | 0.4–0.7 each | always emitted, even at their default |
 
 The other `Exec*` command lists, exit status sets, `BusName`, `OpenFile`,
 etc. are omitted when unset, so they cost nothing here. The remaining
-3–4 µs/unit is the object itself.
+1–2 µs/unit is the object itself.
 
 ## Notes
 

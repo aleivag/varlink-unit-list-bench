@@ -73,7 +73,8 @@ for sec in sections:
     P(
         f"`{sec}` reduced to <field> vs reduced to an empty object. Values that are computed "
         "whether or not they are emitted (plain arguments rather than callbacks) are part of "
-        "that baseline, so the rows can add up to less than the section's top-level cost.\n"
+        "that baseline, while each row also pays the fixed cost of a non-empty object, so the "
+        "rows don't add up exactly to the section's top-level cost.\n"
     )
     table(d["inner"][sec])
 print("\n".join(O))

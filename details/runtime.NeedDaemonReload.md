@@ -4,10 +4,10 @@
 
 | | |
 |---|---:|
-| µs/unit | 363.3 |
+| µs/unit | 260.2 |
 | units with it | 1000 of 1000 |
 | unit search path directories | 17 |
-| syscalls per unit | ~820 |
+| syscalls per unit | ~770 |
 
 ## What it shows
 
@@ -63,14 +63,21 @@ on the test manager:
 
 | | per `List()` | per unit |
 |---|---:|---:|
-| `openat` | 312,065 | 312 |
-| `statx` | 254,400 | 254 |
-| `close` | 254,401 | 254 |
-| total | 821,706 | 822 |
+| `openat` | 291,990 | 292 |
+| `statx` | 237,225 | 237 |
+| `close` | 238,220 | 238 |
+| total | 770,368 | 770 |
+
+About 54,000 of the `openat` calls fail with `ENOENT`, one for each directory
+that doesn't exist. The others are `O_PATH` opens of path components made by
+`chase()`. Neither kind opens a file for reading, and the kernel doesn't run
+the file-open security hooks for either. So programs that hook file opens
+(see [`runtime.CGroup`](runtime.CGroup.md#programs-that-hook-file-opens))
+barely affect this field, although it makes the most syscalls.
 
 ## Notes
 
-- This is the most expensive field on a real manager: about a third of a
-  full `List()`, for a value that is almost always `false`.
+- This is the most expensive field on a real manager: about 43 % of a full
+  `List()`, for a value that is almost always `false`.
 - `systemctl status` pays this for one unit. A `List()` pays it for every
   unit.

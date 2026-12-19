@@ -1,9 +1,10 @@
 {
-  "date": "2026-12-15T19:10:20Z",
+  "date": "2026-12-18T19:28:30Z",
   "systemd": "https://github.com/aleivag/systemd @ b39ce1049df2761a99e72623bd9fe7b9311109d3",
   "patches": "0001-bench-inner-field-filter.patch",
   "buildtype": "debugoptimized",
-  "kernel": "6.16.1-0_fbk5_0_g0e127f210adc",
-  "cpu": "AMD EPYC-Genoa Processor",
-  "cpus": "96"
+  "kernel": "7.2.11-300.fc45.aarch64",
+  "cpu": "Apple M4 Pro",
+  "cpus": "8",
+  "environment": "Fedora 45 in a Lima VM (Apple Virtualization.framework, 8 vCPUs, 16 GiB), DefaultIOAccounting=yes"
 }

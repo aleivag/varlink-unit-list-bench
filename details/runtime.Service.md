@@ -4,8 +4,8 @@
 
 | | |
 |---|---:|
-| µs/unit | 18.4 |
-| units with it | 793 of 1000 |
+| µs/unit | 13.0 |
+| units with it | 887 of 1000 |
 | fields in the object | 25 |
 | syscalls per unit | 1 |
 
@@ -29,10 +29,10 @@ It's mostly in-memory JSON building.
 
 | field | µs/unit | why |
 |---|---:|---|
-| `ExecStartStatus` | 3.4 | an array with one status object per `ExecStart=` command: PID, up to three timestamps (each realtime + monotonic), code, status |
-| `ExecMain` | 3.4 | the same object for the main process |
-| `MainPID` | 2.0 | a PID object: `pid`, `pidfdId`, `bootId`; the pidfd ID costs a `name_to_handle_at()` per unit on every call |
-| `Result`, `ReloadResult`, `CleanResult`, `LiveMountResult`, `StatusErrno`, `TimeoutAbortUSec`, `RestartUSecNext` | 0.4–0.5 each | always-emitted scalars |
+| `ExecStartStatus` | 2.5 | an array with one status object per `ExecStart=` command: PID, up to three timestamps (each realtime + monotonic), code, status |
+| `ExecMain` | 2.5 | the same object for the main process |
+| `MainPID` | 1.5 | a PID object: `pid`, `pidfdId`, `bootId`; the pidfd ID costs a `name_to_handle_at()` per unit on every call |
+| `Result`, `ReloadResult`, `CleanResult`, `LiveMountResult`, `StatusErrno`, `TimeoutAbortUSec`, `RestartUSecNext` | 0.2–0.3 each | always-emitted scalars |
 
 Everything else is omitted when unset.
 
