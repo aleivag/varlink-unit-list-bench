@@ -1,0 +1,71 @@
+core: check the drop-in cache once per io.systemd.Unit.List() call
+
+Instead of stat()ing every lookup directory for every unit, List() checks the timestamp hash
+once before walking the units and reuses the answer for the whole call.
+
+Applies on top of ndr-2-path-cache-when-unchanged.patch. Proposal, not upstream.
+
+diff --git a/src/core/load-dropin.c b/src/core/load-dropin.c
+index 760c030..0305f6a 100644
+--- a/src/core/load-dropin.c
++++ b/src/core/load-dropin.c
+@@ -41,7 +41,8 @@ int unit_find_dropin_paths_for_reload_check(Unit *u, char ***paths) {
+         Manager *m = ASSERT_PTR(u->manager);
+         const LookupPaths *lp = &m->lookup_paths;
+ 
+-        if (!manager_dropin_cache_fresh(m))
++        bool fresh = m->dropin_cache_batch != 0 ? m->dropin_cache_batch == 2 : manager_dropin_cache_fresh(m);
++        if (!fresh)
+                 return unit_find_dropin_paths(u, /* use_unit_path_cache= */ false, paths);
+ 
+         /* The directories that systemd manages itself are not part of the timestamp hash (see
+diff --git a/src/core/manager.h b/src/core/manager.h
+index 4f32213..66e60fa 100644
+--- a/src/core/manager.h
++++ b/src/core/manager.h
+@@ -302,6 +302,8 @@ typedef struct Manager {
+         Hashmap *unit_name_map;
+         Set *unit_path_cache;
+         uint64_t unit_cache_timestamp_hash;
++        /* While a call checks many units at once: 0 = no such call, 1 = cache stale, 2 = cache fresh. */
++        unsigned dropin_cache_batch;
+ 
+         /* We don't have support for atomically enabling/disabling units, and unit_file_state might become
+          * outdated if such operations failed half-way. Therefore, we set this flag if changes to unit files
+diff --git a/src/core/varlink-unit.c b/src/core/varlink-unit.c
+index ca2e14a..63c6c79 100644
+--- a/src/core/varlink-unit.c
++++ b/src/core/varlink-unit.c
+@@ -41,6 +41,7 @@
+ #include "varlink-socket.h"
+ #include "varlink-swap.h"
+ #include "varlink-timer.h"
++#include "load-dropin.h"
+ #include "varlink-unit.h"
+ #include "varlink-util.h"
+ 
+@@ -753,6 +754,9 @@ int vl_method_list_units(sd_varlink *link, sd_json_variant *parameters, sd_varli
+         if (r < 0)
+                 return r;
+ 
++        /* Check whether the drop-in cache is fresh once for the whole listing, not once per unit. */
++        manager->dropin_cache_batch = manager_dropin_cache_fresh(manager) ? 2 : 1;
++
+         HASHMAP_FOREACH_KEY(unit, k, manager->units) {
+                 /* ignore aliases */
+                 if (k != unit->id)
+@@ -763,10 +767,13 @@ int vl_method_list_units(sd_varlink *link, sd_json_variant *parameters, sd_varli
+                         continue; /* silently skip units the caller is not allowed to see */
+ 
+                 r = list_unit_one(link, unit, &fields);
+-                if (r < 0)
++                if (r < 0) {
++                        manager->dropin_cache_batch = 0;
+                         return r;
++                }
+         }
+ 
++        manager->dropin_cache_batch = 0;
+         return 0;
+ }
+ 

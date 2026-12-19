@@ -1,0 +1,26 @@
+dropin: check that a drop-in directory exists with one access() before chase()
+
+Most candidate drop-in directories don't exist. chase() resolves a path one component at a time
+from "/" (openat + statx + close each), while access() lets the kernel do the walk in one syscall.
+Only a missing path takes the shortcut; everything else goes through chase() as before.
+
+Applies on top of patches/0001-bench-inner-field-filter.patch. Proposal, not upstream.
+
+diff --git a/src/shared/dropin.c b/src/shared/dropin.c
+index 1700890..3ea96f4 100644
+--- a/src/shared/dropin.c
++++ b/src/shared/dropin.c
+@@ -125,6 +125,13 @@ static int unit_file_add_dir(
+ 
+         /* This adds [original_root]/path to dirs, if it exists. */
+ 
++        /* Most units have no drop-in directory, so most candidates don't exist. chase() resolves a path one
++         * component at a time (openat() + statx() + close() per component, starting from "/"), while a
++         * single access() lets the kernel do the same walk in one syscall. Only take the shortcut for a
++         * missing path: anything else, including errors, goes through chase() as before. */
++        if (!original_root && access(path, F_OK) < 0 && errno == ENOENT)
++                return 0;
++
+         r = chase(path, original_root, /* flags= */ 0, &chased, /* ret_fd= */ NULL);
+         if (r == -ENOENT) /* Ignore -ENOENT, after all most units won't have a drop-in dir. */
+                 return 0;

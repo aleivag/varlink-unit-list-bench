@@ -14,6 +14,7 @@ one field at a time.
   - [runtime.CGroup](#runtimecgroup)
   - [runtime.Service and context.Service](#runtimeservice-and-contextservice)
   - [Takeaways](#takeaways)
+- [Proposed improvements: NeedDaemonReload](#proposed-improvements-needdaemonreload)
 - [Field details](#field-details)
 - [Caveats](#caveats)
 - [Files](#files)
@@ -195,6 +196,60 @@ These are cheap: 13.0 and 14.2 µs/unit.
   individual fields there gains little compared to skipping the whole
   object.
 
+## Proposed improvements: NeedDaemonReload
+
+[Details](details/runtime.NeedDaemonReload.md#making-it-cheaper).
+
+`runtime.NeedDaemonReload` is the most expensive field, and most of its cost
+is probing drop-in directories that don't exist. Three prototype patches in
+[`patches/proposals/`](patches/proposals) make it cheaper without changing its
+answers. Each one applies on top of the previous one:
+
+1. [`ndr-1-access-before-chase.patch`](patches/proposals/ndr-1-access-before-chase.patch):
+   check each candidate directory with one `access()` before calling
+   `chase()`, which otherwise walks the path from `/` with three syscalls per
+   component. Only a missing path takes the shortcut.
+2. [`ndr-2-path-cache-when-unchanged.patch`](patches/proposals/ndr-2-path-cache-when-unchanged.patch):
+   while the search path directories' modification times haven't changed
+   since the manager built its path cache, look the candidates up in the cache
+   instead of on disk. The directories systemd manages itself (generator,
+   transient, control), which that check doesn't cover, are still probed on
+   disk.
+3. [`ndr-3-check-once-per-call.patch`](patches/proposals/ndr-3-check-once-per-call.patch):
+   do that modification-time check once per `List()` call instead of once per
+   unit.
+
+Measured in the same VM session, with 1000 units and 31 rounds:
+
+| build | NeedDaemonReload µs/unit | syscalls per unit | full `List()` |
+|---|---:|---:|---:|
+| baseline | 259.9 | 766 | 554 ms |
+| + ndr-1 | 33.8 (−87 %) | 55 | 313 ms |
+| + ndr-1, ndr-2 | 29.1 (−89 %) | 31 | 309 ms |
+| + ndr-1, ndr-2, ndr-3 | 23.1 (−91 %) | 20 | 295 ms (−47 %) |
+
+- **ndr-1 alone gets most of the gain**, with no change in behavior, in one
+  function (`unit_file_add_dir()` in `src/shared/dropin.c`).
+- **Same answers.** Each build passed the same checks, and gave the same
+  answers as the baseline: no change, a drop-in in a search directory created
+  after loading, a drop-in in the transient directory, a drop-in followed by a
+  cache rebuild, and a modified drop-in.
+- These are prototypes for discussion, not upstream code. They were built and
+  tested in this VM only.
+
+To reproduce, after `./run.sh`:
+
+```sh
+scripts/ndr-check.sh baseline results/ndr
+git -C work/systemd apply patches/proposals/ndr-1-access-before-chase.patch
+ninja -C work/build systemd varlinkctl
+scripts/ndr-check.sh ndr-1 results/ndr
+# ... same for ndr-2 and ndr-3, in order
+```
+
+`fetch.sh` doesn't remove the proposals. Revert them in reverse order with
+`git -C work/systemd apply -R` before a normal `./run.sh`.
+
 ## Field details
 
 One page per nested object and expensive field. Each says what the field
@@ -268,4 +323,6 @@ syscalls), and the syscall counts from `strace -c` on the test manager:
 | `details/` | one page per nested object and expensive field: what it shows and where the time goes |
 | `scripts/stop-manager.sh` | stops the test manager and removes its runtime directory |
 | `patches/` | the measurement-only patch |
+| `patches/proposals/` | prototype patches that make `runtime.NeedDaemonReload` cheaper; not applied by `fetch.sh` |
+| `scripts/ndr-check.sh` | measures `runtime.NeedDaemonReload` on the current build, counts its syscalls and checks its answers |
 | `data/` | the published run; `data/fields.md` has every field |

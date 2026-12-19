@@ -1,0 +1,235 @@
+core: use the path cache for NeedDaemonReload while the search path is unchanged
+
+The manager's unit_path_cache is valid as long as lookup_paths_timestamp_hash_same() says the
+lookup directories' mtimes haven't changed since it was built: no drop-in directory can have
+appeared or disappeared in them. The directories systemd manages itself (generator, transient,
+control) are not covered by that hash, so their candidates are still checked on disk.
+
+Applies on top of ndr-1-access-before-chase.patch. Proposal, not upstream.
+
+diff --git a/src/core/load-dropin.c b/src/core/load-dropin.c
+index afffcbd..760c030 100644
+--- a/src/core/load-dropin.c
++++ b/src/core/load-dropin.c
+@@ -11,6 +11,7 @@
+ #include "manager.h"
+ #include "path-util.h"
+ #include "strv.h"
++#include "unit-file.h"
+ #include "unit.h"
+ 
+ int unit_find_dropin_paths(Unit *u, bool use_unit_path_cache, char ***paths) {
+@@ -24,6 +25,46 @@ int unit_find_dropin_paths(Unit *u, bool use_unit_path_cache, char ***paths) {
+                                            paths);
+ }
+ 
++bool manager_dropin_cache_fresh(Manager *m) {
++        assert(m);
++
++        /* The manager's path cache lists what was in the lookup directories when it was last built. While
++         * their modification times are the same as then, no drop-in directory can have been created or
++         * removed in them, so the cache is as good as asking the file system. */
++        return m->unit_path_cache &&
++                lookup_paths_timestamp_hash_same(&m->lookup_paths, m->unit_cache_timestamp_hash, /* ret_new= */ NULL);
++}
++
++int unit_find_dropin_paths_for_reload_check(Unit *u, char ***paths) {
++        assert(u);
++
++        Manager *m = ASSERT_PTR(u->manager);
++        const LookupPaths *lp = &m->lookup_paths;
++
++        if (!manager_dropin_cache_fresh(m))
++                return unit_find_dropin_paths(u, /* use_unit_path_cache= */ false, paths);
++
++        /* The directories that systemd manages itself are not part of the timestamp hash (see
++         * lookup_paths_mtime_exclude()), so for those the cache may be stale. Check them on disk. */
++        const char *candidates[] = {
++                lp->generator, lp->generator_early, lp->generator_late,
++                lp->transient, lp->persistent_control, lp->runtime_control,
++        };
++        const char *uncached[ELEMENTSOF(candidates) + 1] = {};
++        size_t n = 0;
++        for (size_t i = 0; i < ELEMENTSOF(candidates); i++)
++                if (candidates[i])
++                        uncached[n++] = candidates[i];
++
++        return unit_file_find_dropin_paths_full(/* original_root= */ NULL,
++                                                lp->search_path,
++                                                m->unit_path_cache,
++                                                (char**) uncached,
++                                                ".d", ".conf",
++                                                u->id, u->aliases,
++                                                paths);
++}
++
+ static int process_deps(Unit *u, UnitDependency dependency, const char *dir_suffix) {
+         _cleanup_strv_free_ char **paths = NULL;
+         int r;
+diff --git a/src/core/load-dropin.h b/src/core/load-dropin.h
+index 308683b..30e60e6 100644
+--- a/src/core/load-dropin.h
++++ b/src/core/load-dropin.h
+@@ -5,6 +5,8 @@
+ 
+ /* Read service data supplementary drop-in directories */
+ 
++bool manager_dropin_cache_fresh(Manager *m);
++int unit_find_dropin_paths_for_reload_check(Unit *u, char ***paths);
+ int unit_find_dropin_paths(Unit *u, bool use_unit_path_cache, char ***paths);
+ 
+ int unit_load_dropin(Unit *u);
+diff --git a/src/core/unit.c b/src/core/unit.c
+index c2366d5..484272c 100644
+--- a/src/core/unit.c
++++ b/src/core/unit.c
+@@ -3948,7 +3948,7 @@ bool unit_need_daemon_reload(Unit *u) {
+         if (u->load_state == UNIT_LOADED) {
+                 _cleanup_strv_free_ char **dropins = NULL;
+ 
+-                (void) unit_find_dropin_paths(u, /* use_unit_path_cache= */ false, &dropins);
++                (void) unit_find_dropin_paths_for_reload_check(u, &dropins);
+ 
+                 if (!strv_equal(u->dropin_paths, dropins))
+                         return true;
+diff --git a/src/shared/dropin.c b/src/shared/dropin.c
+index 3ea96f4..91358b5 100644
+--- a/src/shared/dropin.c
++++ b/src/shared/dropin.c
+@@ -251,6 +251,7 @@ static int unit_file_expand_dropin_names(const char *name, char ***names) {
+ static int unit_file_add_dir_if_exists(
+                 const char *original_root,
+                 Set *unit_path_cache,
++                char * const *uncached_dirs,
+                 const char *unit_path,
+                 const char *name,
+                 const char *suffix,
+@@ -270,7 +271,7 @@ static int unit_file_add_dir_if_exists(
+         if (!path)
+                 return log_oom();
+ 
+-        if (unit_path_cache && !set_contains(unit_path_cache, path))
++        if (unit_path_cache && !strv_contains(uncached_dirs, unit_path) && !set_contains(unit_path_cache, path))
+                 return 0;
+ 
+         return unit_file_add_dir(original_root, path, resolve, dirs);
+@@ -279,6 +280,7 @@ static int unit_file_add_dir_if_exists(
+ static int unit_file_find_dirs(
+                 const char *original_root,
+                 Set *unit_path_cache,
++                char * const *uncached_dirs,
+                 char **lookup_path,
+                 const char *name,
+                 const char *suffix,
+@@ -307,7 +309,7 @@ static int unit_file_find_dirs(
+          * handling. Other lookup directories are still tried independently. */
+         STRV_FOREACH(p, lookup_path)
+                 STRV_FOREACH(c, candidates)
+-                        if (unit_file_add_dir_if_exists(original_root, unit_path_cache, *p, *c, suffix, resolve, dirs) < 0)
++                        if (unit_file_add_dir_if_exists(original_root, unit_path_cache, uncached_dirs, *p, *c, suffix, resolve, dirs) < 0)
+                                 break;
+ 
+         return 0;
+@@ -358,6 +360,7 @@ static int unit_file_find_dropin_dirs(
+                 const char *original_root,
+                 char **lookup_path,
+                 Set *unit_path_cache,
++                char * const *uncached_dirs,
+                 const char *dir_suffix,
+                 const char *name,
+                 const Set *aliases,
+@@ -370,10 +373,10 @@ static int unit_file_find_dropin_dirs(
+         assert(ret);
+ 
+         if (name)
+-                (void) unit_file_find_dirs(original_root, unit_path_cache, lookup_path, name, dir_suffix, resolve, &dirs);
++                (void) unit_file_find_dirs(original_root, unit_path_cache, uncached_dirs, lookup_path, name, dir_suffix, resolve, &dirs);
+ 
+         SET_FOREACH(n, aliases)
+-                (void) unit_file_find_dirs(original_root, unit_path_cache, lookup_path, n, dir_suffix, resolve, &dirs);
++                (void) unit_file_find_dirs(original_root, unit_path_cache, uncached_dirs, lookup_path, n, dir_suffix, resolve, &dirs);
+ 
+         /* All the names in the unit are of the same type so just grab one. */
+         n = name ?: (const char*) set_first(aliases);
+@@ -389,6 +392,7 @@ static int unit_file_find_dropin_dirs(
+                  * and should be able to be overridden by more specific drop-ins. */
+                 (void) unit_file_find_dirs(original_root,
+                                            unit_path_cache,
++                                           uncached_dirs,
+                                            lookup_path,
+                                            unit_type_to_string(type),
+                                            dir_suffix,
+@@ -400,10 +404,11 @@ static int unit_file_find_dropin_dirs(
+         return 0;
+ }
+ 
+-int unit_file_find_dropin_paths(
++int unit_file_find_dropin_paths_full(
+                 const char *original_root,
+                 char **lookup_path,
+                 Set *unit_path_cache,
++                char * const *uncached_dirs,
+                 const char *dir_suffix,
+                 const char *file_suffix,
+                 const char *name,
+@@ -415,7 +420,9 @@ int unit_file_find_dropin_paths(
+ 
+         assert(ret);
+ 
+-        r = unit_file_find_dropin_dirs(original_root, lookup_path, unit_path_cache, dir_suffix, name, aliases,
++        /* unit_path_cache, if set, lists the paths known to exist in the lookup directories. Candidates in
++         * a lookup directory listed in uncached_dirs are checked on disk even then. */
++        r = unit_file_find_dropin_dirs(original_root, lookup_path, unit_path_cache, uncached_dirs, dir_suffix, name, aliases,
+                                        /* resolve= */ true, &dirs);
+         if (r < 0)
+                 return r;
+@@ -432,6 +439,20 @@ int unit_file_find_dropin_paths(
+         return 1;
+ }
+ 
++int unit_file_find_dropin_paths(
++                const char *original_root,
++                char **lookup_path,
++                Set *unit_path_cache,
++                const char *dir_suffix,
++                const char *file_suffix,
++                const char *name,
++                const Set *aliases,
++                char ***ret) {
++
++        return unit_file_find_dropin_paths_full(original_root, lookup_path, unit_path_cache, /* uncached_dirs= */ NULL,
++                                                dir_suffix, file_suffix, name, aliases, ret);
++}
++
+ int unit_file_find_dropin_entry(
+                 const char *original_root,
+                 char **lookup_path,
+@@ -457,6 +478,7 @@ int unit_file_find_dropin_entry(
+                         original_root,
+                         lookup_path,
+                         /* unit_path_cache= */ NULL,
++                        /* uncached_dirs= */ NULL,
+                         dir_suffix,
+                         name,
+                         aliases,
+diff --git a/src/shared/dropin.h b/src/shared/dropin.h
+index e88a6f4..83f14f2 100644
+--- a/src/shared/dropin.h
++++ b/src/shared/dropin.h
+@@ -42,6 +42,16 @@ DependencyEntryType unit_file_classify_dependency_entry(
+                 const char *root,
+                 char **ret_name);
+ 
++int unit_file_find_dropin_paths_full(
++                const char *original_root,
++                char **lookup_path,
++                Set *unit_path_cache,
++                char * const *uncached_dirs,
++                const char *dir_suffix,
++                const char *file_suffix,
++                const char *name,
++                const Set *aliases,
++                char ***ret);
+ int unit_file_find_dropin_paths(
+                 const char *original_root,
+                 char **lookup_path,

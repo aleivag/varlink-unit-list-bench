@@ -68,15 +68,109 @@ on the test manager:
 | `close` | 238,220 | 238 |
 | total | 770,368 | 770 |
 
-About 54,000 of the `openat` calls fail with `ENOENT`, one for each directory
+About 18% of the `openat` calls fail with `ENOENT`, one for each directory
 that doesn't exist. The others are `O_PATH` opens of path components made by
-`chase()`. Neither kind opens a file for reading, and the kernel doesn't run
-the file-open security hooks for either. So programs that hook file opens
-(see [`runtime.CGroup`](runtime.CGroup.md#programs-that-hook-file-opens))
-barely affect this field, although it makes the most syscalls.
+`chase()`. 
+
+
+## Making it cheaper
+
+I believe it is not hard to make it cheaper, There are three things that we can do ,
+these are patches in [`patches/proposals/`](../patches/proposals) keep
+the answers the same and remove most of the cost. I apply it each on top of the previous one 
+previous one. Measured in the same VM session (1000 units, 31 rounds):
+
+| build | µs/unit | syscalls per unit | full `List()` |
+|---|---:|---:|---:|
+| baseline | 259.9 | 766 (`openat` 291, `statx` 237, `close` 237) | 554 ms |
+| + ndr-1 | 33.8 | 55 (`faccessat` 54) | 313 ms |
+| + ndr-1, ndr-2 | 29.1 | 31 (`faccessat` 19, `newfstatat` 12) | 309 ms |
+| + ndr-1, ndr-2, ndr-3 | 23.1 | 20 (`faccessat` 19, `newfstatat` 1) | 295 ms |
+
+### ndr-1: one `access()` before `chase()`
+
+[`ndr-1-access-before-chase.patch`](../patches/proposals/ndr-1-access-before-chase.patch),
+7 lines in `unit_file_add_dir()` (`src/shared/dropin.c`).
+
+The candidate paths are plain absolute paths (`original_root` is `NULL`), so
+`chase()` gains nothing over the kernel's own path walk when the directory
+doesn't exist. One `access(path, F_OK)` answers that in one syscall. If it
+fails with `ENOENT`, the candidate is skipped. Anything else, including other
+errors and directories that do exist, goes through `chase()` as before, so
+the result is the same.
+
+That replaces about 54 walks of 4–5 components each with 54 syscalls. It is
+about 87 % of the possible gain on its own. Every other user of the drop-in
+search gets faster too.
+
+### ndr-2: use the path cache while the search path is unchanged
+
+[`ndr-2-path-cache-when-unchanged.patch`](../patches/proposals/ndr-2-path-cache-when-unchanged.patch).
+
+The manager already keeps a cache of the paths in its lookup directories
+(`unit_path_cache`). This field bypasses it on purpose, because the cache can
+be stale. But the manager can tell when it might be stale:
+
+- Every drop-in directory is a direct child of a lookup directory, so
+  creating or removing one changes that lookup directory's modification time.
+- `lookup_paths_timestamp_hash_same()` already hashes those modification
+  times. The manager uses it to decide when to rebuild the cache, and computes
+  the hash before it reads the directories, so a change during a rebuild
+  makes the cache count as stale.
+
+So while the hash is unchanged, looking the candidates up in the cache gives
+the same answer as asking the file system. When it has changed, the patch
+falls back to the old path.
+
+One subtlety: the hash skips the directories systemd manages itself (the
+three generator directories, `transient` and both `.control` directories, see
+`lookup_paths_mtime_exclude()`). The cache can be stale for those, so the
+patch still probes candidates there on disk (with ndr-1's `access()`). Of the
+17 directories, 11 come from the cache and 6 are probed.
+
+### ndr-3: check once per call
+
+[`ndr-3-check-once-per-call.patch`](../patches/proposals/ndr-3-check-once-per-call.patch).
+
+ndr-2 computes the hash for every unit: 11 `stat()` calls. `List()` checks it
+once before walking the units instead, and every unit in that call reuses the
+answer. A change that happens during the call may be noticed only by the next
+call, as with any snapshot.
+
+### Checks
+
+`scripts/ndr-check.sh` asks for `NeedDaemonReload` of one unit in five
+situations. All four builds gave the same answers:
+
+| situation | answer |
+|---|---|
+| nothing changed | `false` |
+| a drop-in appears in a search directory that didn't exist at load time | `true` (and `false` again after removing it) |
+| a drop-in appears in `transient`, which the hash doesn't cover | `true` (and `false` again) |
+| a drop-in appears, then loading another unit rebuilds the cache | `true` (and `false` again) |
+| a drop-in written by `set-property` is modified | `true` |
+
+### What's left, and further options
+
+After ndr-3, a unit costs 19 `access()` calls for the six systemd-owned
+directories, one `stat()` of its unit file and some in-memory work: 23
+µs/unit.
+
+- **Trust the cache for the generator directories.** Generators only run on
+  `daemon-reload`, so those directories don't change in between unless
+  someone edits them by hand. That would save about 9 more probes per unit,
+  but it would change behavior for hand edits. Not measured.
+- **Answer once per manager.** `daemon-reload` is global, and many clients
+  only need to know whether anything needs it.
+- **Leave it out.** With the `fields` parameter of #45017, clients that don't
+  ask for this field don't pay for it at all.
 
 ## Notes
 
+- Neither kind opens a file for reading, and the kernel doesn't run
+  the file-open security hooks for either. So programs that hook file opens
+  (see [`runtime.CGroup`](runtime.CGroup.md#programs-that-hook-file-opens))
+  barely affect this field, 
 - This is the most expensive field on a real manager: about 43 % of a full
   `List()`, for a value that is almost always `false`.
 - `systemctl status` pays this for one unit. A `List()` pays it for every
