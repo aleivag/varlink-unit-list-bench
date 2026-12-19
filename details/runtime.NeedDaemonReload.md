@@ -70,15 +70,15 @@ on the test manager:
 
 About 18% of the `openat` calls fail with `ENOENT`, one for each directory
 that doesn't exist. The others are `O_PATH` opens of path components made by
-`chase()`. 
-
+`chase()`.
 
 ## Making it cheaper
 
-I believe it is not hard to make it cheaper, There are three things that we can do ,
-these are patches in [`patches/proposals/`](../patches/proposals) keep
-the answers the same and remove most of the cost. I apply it each on top of the previous one 
-previous one. Measured in the same VM session (1000 units, 31 rounds):
+I believe it is not hard to make it cheaper. There are three things that we
+can do. They are patches in [`patches/proposals/`](../patches/proposals) that
+keep the answers the same and remove most of the cost. I applied each one on
+top of the previous one. Measured in the same VM session (1000 units, 31
+rounds):
 
 | build | µs/unit | syscalls per unit | full `List()` |
 |---|---:|---:|---:|
@@ -170,7 +170,7 @@ directories, one `stat()` of its unit file and some in-memory work: 23
 - Neither kind opens a file for reading, and the kernel doesn't run
   the file-open security hooks for either. So programs that hook file opens
   (see [`runtime.CGroup`](runtime.CGroup.md#programs-that-hook-file-opens))
-  barely affect this field, 
+  barely affect this field, although it makes the most syscalls.
 - This is the most expensive field on a real manager: about 43 % of a full
   `List()`, for a value that is almost always `false`.
 - `systemctl status` pays this for one unit. A `List()` pays it for every
