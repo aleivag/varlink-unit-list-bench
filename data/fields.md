@@ -14,126 +14,128 @@ Median over 31 back-to-back pairs of (request with the field − the same reques
 - [Inside context.Kill](#inside-contextkill)
 - [Inside context.Exec](#inside-contextexec)
 
+The **potential decrease** column shows how much cheaper a field got with the prototype patches in [patches/proposals/](../patches/proposals), measured against a baseline in the same session (see [proposals.json](proposals.json) and the [README](../README.md#proposed-improvements)).
+
 ## Top-level fields
 
 `fields: ["context.ID", <field>]` vs `fields: ["context.ID"]`. Linked fields have a page in [details/](../details) that explains what they show and where the time goes.
 
-| field | µs/unit |
-|---|---:|
-| [`runtime.NeedDaemonReload`](../details/runtime.NeedDaemonReload.md) | 260.2 |
-| [`context.Exec`](../details/context.Exec.md) | 99.8 |
-| [`runtime.CGroup`](../details/runtime.CGroup.md) | 89.6 |
-| [`context.CGroup`](../details/context.CGroup.md) | 19.8 |
-| [`context.Service`](../details/context.Service.md) | 14.2 |
-| [`runtime.Service`](../details/runtime.Service.md) | 13.0 |
-| [`context.Kill`](../details/context.Kill.md) | 3.3 |
-| `context.After` | 2.6 |
-| `context.Before` | 2.4 |
-| `runtime.StateChangeTimestamp` | 2.4 |
-| `runtime.ConditionTimestamp` | 2.3 |
-| `runtime.ActiveEnterTimestamp` | 2.3 |
-| `runtime.InactiveExitTimestamp` | 2.3 |
-| `runtime.AssertTimestamp` | 2.1 |
-| `runtime.CanLiveMount` | 2.0 |
-| `runtime.InvocationID` | 1.8 |
-| `context.StartLimit` | 1.7 |
-| `runtime.ConditionResult` | 1.6 |
-| `runtime.AssertResult` | 1.6 |
-| `runtime.FreezerState` | 1.6 |
-| `runtime.UnitFileState` | 1.5 |
-| `runtime.SubState` | 1.5 |
-| `runtime.LoadState` | 1.5 |
-| `runtime.ActiveState` | 1.5 |
-| `runtime.CanIsolate` | 1.4 |
-| `context.Conflicts` | 1.4 |
-| `runtime.CanFreeze` | 1.4 |
-| `context.FragmentPath` | 1.4 |
-| `runtime.CanReload` | 1.4 |
-| `runtime.CanStart` | 1.4 |
-| `runtime.CanStop` | 1.4 |
-| `context.Requires` | 1.4 |
-| `context.Description` | 1.3 |
-| `context.DefaultDependencies` | 1.3 |
-| `context.DebugInvocation` | 1.2 |
-| `context.CollectMode` | 1.2 |
-| `context.AllowIsolate` | 1.1 |
-| `context.Type` | 1.1 |
-| `context.RequiresMountsFor` | 1.0 |
-| `context.SurviveFinalKillSignal` | 1.0 |
-| `context.Transient` | 1.0 |
-| `context.StopWhenUnneeded` | 1.0 |
-| `context.RefuseManualStop` | 0.9 |
-| `context.OnSuccessJobMode` | 0.9 |
-| `context.OnFailureJobMode` | 0.9 |
-| `context.RefuseManualStart` | 0.9 |
-| `context.Perpetual` | 0.9 |
-| `context.RequiredBy` | 0.8 |
-| `context.IgnoreOnIsolate` | 0.8 |
-| `runtime.Following` | 0.7 |
-| `runtime.Mount` | 0.6 |
-| `runtime.Swap` | 0.6 |
-| `runtime.ActivationDetails` | 0.6 |
-| `runtime.Scope` | 0.6 |
-| `runtime.Path` | 0.5 |
-| `runtime.ActiveExitTimestamp` | 0.5 |
-| `runtime.JobId` | 0.5 |
-| `runtime.CanClean` | 0.5 |
-| `runtime.Automount` | 0.5 |
-| `runtime.Markers` | 0.5 |
-| `runtime.InactiveEnterTimestamp` | 0.5 |
-| `runtime.Timer` | 0.5 |
-| `runtime.Socket` | 0.5 |
-| `context.ConflictedBy` | 0.5 |
-| `context.OnFailureOf` | 0.4 |
-| `context.WantedBy` | 0.3 |
-| `context.JoinsNamespaceOf` | 0.3 |
-| `context.OnFailure` | 0.3 |
-| `context.Mount` | 0.3 |
-| `context.PropagatesStopTo` | 0.3 |
-| `context.StopPropagatedFrom` | 0.3 |
-| `context.ReloadPropagatedFrom` | 0.3 |
-| `context.OnSuccess` | 0.3 |
-| `context.UpheldBy` | 0.2 |
-| `context.ConsistsOf` | 0.2 |
-| `context.BindsTo` | 0.2 |
-| `context.PropagatesReloadTo` | 0.2 |
-| `context.OnSuccessOf` | 0.2 |
-| `context.Requisite` | 0.2 |
-| `context.Upholds` | 0.2 |
-| `context.TriggeredBy` | 0.2 |
-| `context.RequisiteOf` | 0.2 |
-| `context.BoundBy` | 0.2 |
-| `context.PartOf` | 0.2 |
-| `context.WantsMountsFor` | 0.2 |
-| `context.Wants` | 0.2 |
-| `context.JobRunningTimeoutUSec` | 0.2 |
-| `context.Triggers` | 0.2 |
-| `context.AccessSELinuxContext` | 0.2 |
-| `context.JobTimeoutUSec` | 0.2 |
-| `context.SuccessActionExitStatus` | 0.2 |
-| `context.Swap` | 0.2 |
-| `context.Path` | 0.2 |
-| `context.RebootArgument` | 0.2 |
-| `context.Documentation` | 0.2 |
-| `context.SourcePath` | 0.1 |
-| `context.Conditions` | 0.1 |
-| `context.StartLimitAction` | 0.1 |
-| `context.Names` | 0.1 |
-| `context.Automount` | 0.1 |
-| `context.Timer` | 0.1 |
-| `context.FailureActionExitStatus` | 0.1 |
-| `context.Socket` | 0.1 |
-| `context.JobTimeoutAction` | 0.1 |
-| `context.DropInPaths` | 0.1 |
-| `context.Tags` | 0.1 |
-| `context.UnitFilePreset` | 0.1 |
-| `context.SuccessAction` | 0.1 |
-| `context.Asserts` | 0.1 |
-| `context.JobTimeoutRebootArgument` | 0.1 |
-| `context.Scope` | 0.1 |
-| `context.FailureAction` | 0.1 |
-| `context.ID` | 0.0 |
-| **sum** | **578.2** |
+| field | µs/unit | potential decrease |
+|---|---:|---|
+| [`runtime.NeedDaemonReload`](../details/runtime.NeedDaemonReload.md) | 260.2 | −91 % (ndr-1–3) |
+| [`context.Exec`](../details/context.Exec.md) | 99.8 |  |
+| [`runtime.CGroup`](../details/runtime.CGroup.md) | 89.6 | −53 % (cg-1–4) |
+| [`context.CGroup`](../details/context.CGroup.md) | 19.8 |  |
+| [`context.Service`](../details/context.Service.md) | 14.2 |  |
+| [`runtime.Service`](../details/runtime.Service.md) | 13.0 |  |
+| [`context.Kill`](../details/context.Kill.md) | 3.3 |  |
+| `context.After` | 2.6 |  |
+| `context.Before` | 2.4 |  |
+| `runtime.StateChangeTimestamp` | 2.4 |  |
+| `runtime.ConditionTimestamp` | 2.3 |  |
+| `runtime.ActiveEnterTimestamp` | 2.3 |  |
+| `runtime.InactiveExitTimestamp` | 2.3 |  |
+| `runtime.AssertTimestamp` | 2.1 |  |
+| `runtime.CanLiveMount` | 2.0 |  |
+| `runtime.InvocationID` | 1.8 |  |
+| `context.StartLimit` | 1.7 |  |
+| `runtime.ConditionResult` | 1.6 |  |
+| `runtime.AssertResult` | 1.6 |  |
+| `runtime.FreezerState` | 1.6 |  |
+| `runtime.UnitFileState` | 1.5 |  |
+| `runtime.SubState` | 1.5 |  |
+| `runtime.LoadState` | 1.5 |  |
+| `runtime.ActiveState` | 1.5 |  |
+| `runtime.CanIsolate` | 1.4 |  |
+| `context.Conflicts` | 1.4 |  |
+| `runtime.CanFreeze` | 1.4 |  |
+| `context.FragmentPath` | 1.4 |  |
+| `runtime.CanReload` | 1.4 |  |
+| `runtime.CanStart` | 1.4 |  |
+| `runtime.CanStop` | 1.4 |  |
+| `context.Requires` | 1.4 |  |
+| `context.Description` | 1.3 |  |
+| `context.DefaultDependencies` | 1.3 |  |
+| `context.DebugInvocation` | 1.2 |  |
+| `context.CollectMode` | 1.2 |  |
+| `context.AllowIsolate` | 1.1 |  |
+| `context.Type` | 1.1 |  |
+| `context.RequiresMountsFor` | 1.0 |  |
+| `context.SurviveFinalKillSignal` | 1.0 |  |
+| `context.Transient` | 1.0 |  |
+| `context.StopWhenUnneeded` | 1.0 |  |
+| `context.RefuseManualStop` | 0.9 |  |
+| `context.OnSuccessJobMode` | 0.9 |  |
+| `context.OnFailureJobMode` | 0.9 |  |
+| `context.RefuseManualStart` | 0.9 |  |
+| `context.Perpetual` | 0.9 |  |
+| `context.RequiredBy` | 0.8 |  |
+| `context.IgnoreOnIsolate` | 0.8 |  |
+| `runtime.Following` | 0.7 |  |
+| `runtime.Mount` | 0.6 |  |
+| `runtime.Swap` | 0.6 |  |
+| `runtime.ActivationDetails` | 0.6 |  |
+| `runtime.Scope` | 0.6 |  |
+| `runtime.Path` | 0.5 |  |
+| `runtime.ActiveExitTimestamp` | 0.5 |  |
+| `runtime.JobId` | 0.5 |  |
+| `runtime.CanClean` | 0.5 |  |
+| `runtime.Automount` | 0.5 |  |
+| `runtime.Markers` | 0.5 |  |
+| `runtime.InactiveEnterTimestamp` | 0.5 |  |
+| `runtime.Timer` | 0.5 |  |
+| `runtime.Socket` | 0.5 |  |
+| `context.ConflictedBy` | 0.5 |  |
+| `context.OnFailureOf` | 0.4 |  |
+| `context.WantedBy` | 0.3 |  |
+| `context.JoinsNamespaceOf` | 0.3 |  |
+| `context.OnFailure` | 0.3 |  |
+| `context.Mount` | 0.3 |  |
+| `context.PropagatesStopTo` | 0.3 |  |
+| `context.StopPropagatedFrom` | 0.3 |  |
+| `context.ReloadPropagatedFrom` | 0.3 |  |
+| `context.OnSuccess` | 0.3 |  |
+| `context.UpheldBy` | 0.2 |  |
+| `context.ConsistsOf` | 0.2 |  |
+| `context.BindsTo` | 0.2 |  |
+| `context.PropagatesReloadTo` | 0.2 |  |
+| `context.OnSuccessOf` | 0.2 |  |
+| `context.Requisite` | 0.2 |  |
+| `context.Upholds` | 0.2 |  |
+| `context.TriggeredBy` | 0.2 |  |
+| `context.RequisiteOf` | 0.2 |  |
+| `context.BoundBy` | 0.2 |  |
+| `context.PartOf` | 0.2 |  |
+| `context.WantsMountsFor` | 0.2 |  |
+| `context.Wants` | 0.2 |  |
+| `context.JobRunningTimeoutUSec` | 0.2 |  |
+| `context.Triggers` | 0.2 |  |
+| `context.AccessSELinuxContext` | 0.2 |  |
+| `context.JobTimeoutUSec` | 0.2 |  |
+| `context.SuccessActionExitStatus` | 0.2 |  |
+| `context.Swap` | 0.2 |  |
+| `context.Path` | 0.2 |  |
+| `context.RebootArgument` | 0.2 |  |
+| `context.Documentation` | 0.2 |  |
+| `context.SourcePath` | 0.1 |  |
+| `context.Conditions` | 0.1 |  |
+| `context.StartLimitAction` | 0.1 |  |
+| `context.Names` | 0.1 |  |
+| `context.Automount` | 0.1 |  |
+| `context.Timer` | 0.1 |  |
+| `context.FailureActionExitStatus` | 0.1 |  |
+| `context.Socket` | 0.1 |  |
+| `context.JobTimeoutAction` | 0.1 |  |
+| `context.DropInPaths` | 0.1 |  |
+| `context.Tags` | 0.1 |  |
+| `context.UnitFilePreset` | 0.1 |  |
+| `context.SuccessAction` | 0.1 |  |
+| `context.Asserts` | 0.1 |  |
+| `context.JobTimeoutRebootArgument` | 0.1 |  |
+| `context.Scope` | 0.1 |  |
+| `context.FailureAction` | 0.1 |  |
+| `context.ID` | 0.0 |  |
+| **sum** | **578.2** | |
 
 ## Inside runtime.Service
 
@@ -230,34 +232,34 @@ What it shows and why it costs what it costs: [details/runtime.CGroup.md](../det
 
 `runtime.CGroup` reduced to <field> vs reduced to an empty object. Values that are computed whether or not they are emitted (plain arguments rather than callbacks) are part of that baseline, while each row also pays the fixed cost of a non-empty object, so the rows don't add up exactly to the section's top-level cost.
 
-| field | µs/unit |
-|---|---:|
-| `MemoryAvailable` | 18.8 |
-| `EffectiveTasksMax` | 16.3 |
-| `MemorySwapPeak` | 7.6 |
-| `MemoryZSwapCurrent` | 7.2 |
-| `MemorySwapCurrent` | 7.1 |
-| `MemoryPeak` | 7.0 |
-| `MemoryCurrent` | 6.9 |
-| `CPUUsageNSec` | 6.9 |
-| `IOReadOperations` | 6.3 |
-| `IOReadBytes` | 6.3 |
-| `TasksCurrent` | 6.1 |
-| `EffectiveMemoryHigh` | 5.5 |
-| `EffectiveMemoryMax` | 5.5 |
-| `IOWriteBytes` | 5.4 |
-| `IOWriteOperations` | 5.3 |
-| `Path` | 1.0 |
-| `ManagedOOMKills` | 0.6 |
-| `OOMKills` | 0.5 |
-| `ID` | 0.4 |
-| `IPEgressPackets` | 0.1 |
-| `EffectiveMemoryNodes` | 0.1 |
-| `IPIngressPackets` | 0.1 |
-| `IPIngressBytes` | 0.0 |
-| `EffectiveCPUs` | 0.0 |
-| `IPEgressBytes` | 0.0 |
-| **sum** | **120.9** |
+| field | µs/unit | potential decrease |
+|---|---:|---|
+| `MemoryAvailable` | 18.8 | −75 % (cg-1, cg-3, cg-4) |
+| `EffectiveTasksMax` | 16.3 | −95 % (cg-1) |
+| `MemorySwapPeak` | 7.6 | ≈ −0.5 µs, within noise (cg-4) |
+| `MemoryZSwapCurrent` | 7.2 | ≈ −0.5 µs, within noise (cg-4) |
+| `MemorySwapCurrent` | 7.1 | ≈ −0.5 µs, within noise (cg-4) |
+| `MemoryPeak` | 7.0 | ≈ −0.5 µs, within noise (cg-4) |
+| `MemoryCurrent` | 6.9 | ≈ −0.5 µs, within noise (cg-4) |
+| `CPUUsageNSec` | 6.9 |  |
+| `IOReadOperations` | 6.3 | one io.stat read shared by all 4 (cg-2) |
+| `IOReadBytes` | 6.3 | one io.stat read shared by all 4 (cg-2) |
+| `TasksCurrent` | 6.1 | ≈ −0.5 µs, within noise (cg-4) |
+| `EffectiveMemoryHigh` | 5.5 | −89 % (cg-1) |
+| `EffectiveMemoryMax` | 5.5 | −91 % (cg-1) |
+| `IOWriteBytes` | 5.4 | one io.stat read shared by all 4 (cg-2) |
+| `IOWriteOperations` | 5.3 | one io.stat read shared by all 4 (cg-2) |
+| `Path` | 1.0 |  |
+| `ManagedOOMKills` | 0.6 |  |
+| `OOMKills` | 0.5 |  |
+| `ID` | 0.4 |  |
+| `IPEgressPackets` | 0.1 |  |
+| `EffectiveMemoryNodes` | 0.1 |  |
+| `IPIngressPackets` | 0.1 |  |
+| `IPIngressBytes` | 0.0 |  |
+| `EffectiveCPUs` | 0.0 |  |
+| `IPEgressBytes` | 0.0 |  |
+| **sum** | **120.9** | |
 
 ## Inside context.CGroup
 

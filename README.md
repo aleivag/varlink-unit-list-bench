@@ -14,7 +14,9 @@ one field at a time.
   - [runtime.CGroup](#runtimecgroup)
   - [runtime.Service and context.Service](#runtimeservice-and-contextservice)
   - [Takeaways](#takeaways)
-- [Proposed improvements: NeedDaemonReload](#proposed-improvements-needdaemonreload)
+- [Proposed improvements](#proposed-improvements)
+  - [Cheaper runtime.NeedDaemonReload](#cheaper-runtimeneeddaemonreload)
+  - [Cheaper runtime.CGroup](#cheaper-runtimecgroup)
 - [Field details](#field-details)
 - [Caveats](#caveats)
 - [Files](#files)
@@ -196,7 +198,14 @@ These are cheap: 13.0 and 14.2 µs/unit.
   individual fields there gains little compared to skipping the whole
   object.
 
-## Proposed improvements: NeedDaemonReload
+## Proposed improvements
+
+Prototype patches that make the two most syscall-heavy fields cheaper without
+changing their answers. Every field they affect has a **potential decrease**
+column in [`data/fields.md`](data/fields.md), from the same-session
+measurements in [`data/proposals.json`](data/proposals.json).
+
+### Cheaper runtime.NeedDaemonReload
 
 [Details](details/runtime.NeedDaemonReload.md#making-it-cheaper).
 
@@ -249,6 +258,57 @@ scripts/ndr-check.sh ndr-1 results/ndr
 
 `fetch.sh` doesn't remove the proposals. Revert them in reverse order with
 `git -C work/systemd apply -R` before a normal `./run.sh`.
+
+### Cheaper runtime.CGroup
+
+[Details](details/runtime.CGroup.md#making-it-cheaper).
+
+`runtime.CGroup` opens 23 files per unit, and 14 of those are repeated
+reads or describe the whole machine. Four prototype patches in
+[`patches/proposals/`](patches/proposals) remove them. They apply on top of
+each other, independently of the `ndr-*` series:
+
+1. [`cg-1-machine-values-once-per-call.patch`](patches/proposals/cg-1-machine-values-once-per-call.patch):
+   `physical_memory()` and `system_tasks_max()` describe the machine, but
+   were recomputed for every unit. `List()` now computes them once per call.
+2. [`cg-2-io-stat-once-per-unit.patch`](patches/proposals/cg-2-io-stat-once-per-unit.patch):
+   the four `IO*` fields read `io.stat` once together, not once each.
+3. [`cg-3-memory-available-reads.patch`](patches/proposals/cg-3-memory-available-reads.patch):
+   `MemoryAvailable` reads `memory.current` only at levels that have a memory
+   limit, and a slice's value once per call.
+4. [`cg-4-cg-get-attribute-without-stdio.patch`](patches/proposals/cg-4-cg-get-attribute-without-stdio.patch):
+   `cg_get_attribute()` reads with one `read()` instead of through stdio:
+   4 syscalls per file instead of 6.
+
+Measured in the same VM session, with 1000 units and 31 rounds:
+
+| build | `runtime.CGroup` µs/unit | files opened per unit | syscalls per unit |
+|---|---:|---:|---:|
+| baseline | 90.1 | 23 (+5 failed) | 130 |
+| + cg-1 | 60.0 (−33 %) | 14 | 76 |
+| + cg-1, cg-2 | 51.4 (−43 %) | 11 | 64 |
+| + cg-1 … cg-3 | 46.0 (−49 %) | 9 | 52 |
+| + cg-1 … cg-4 | 41.9 (−53 %) | 9 | 38 |
+
+- **cg-1 gets the most.** `EffectiveTasksMax` goes from 15.4 to 0.7 µs/unit,
+  and `EffectiveMemoryMax/High` from 5.5 to 0.6 each.
+- **What's left is one file per live value.** That's nine files per unit:
+  five memory counters, `cpu.stat`, `io.stat`, `pids.current`, and the
+  unit's own `memory.current` for `MemoryAvailable`. cgroupfs has no way to
+  read several of them at once.
+- **Same answers.** For every build, all 1000 units gave the same values as
+  the baseline (`scripts/cg-compare.py`). That's exact for paths, limits,
+  IO counters and task counts, and the same medians for the memory and CPU
+  values, which move between two managers. Changing `kernel.threads-max`
+  showed up in `EffectiveTasksMax` in the very next call, so the per-call
+  values don't go stale.
+- About 48 µs/unit less is about 43 ms on a `List()` of 1000 units. The
+  saving is bigger on machines where programs hook file opens, since it
+  removes 14 of the 23 opens.
+
+To reproduce, after `./run.sh`, use `scripts/cg-check.sh LABEL results/cg`
+for each build and `scripts/cg-compare.py` to compare the dumps, as with the
+`ndr-*` patches.
 
 ## Field details
 
@@ -323,6 +383,8 @@ syscalls), and the syscall counts from `strace -c` on the test manager:
 | `details/` | one page per nested object and expensive field: what it shows and where the time goes |
 | `scripts/stop-manager.sh` | stops the test manager and removes its runtime directory |
 | `patches/` | the measurement-only patch |
-| `patches/proposals/` | prototype patches that make `runtime.NeedDaemonReload` cheaper; not applied by `fetch.sh` |
+| `patches/proposals/` | prototype patches that make `runtime.NeedDaemonReload` and `runtime.CGroup` cheaper; not applied by `fetch.sh` |
+| `data/proposals.json` | same-session measurements of the proposals; the **potential decrease** column of `data/fields.md` |
 | `scripts/ndr-check.sh` | measures `runtime.NeedDaemonReload` on the current build, counts its syscalls and checks its answers |
+| `scripts/cg-check.sh`, `scripts/cg-compare.py` | the same for `runtime.CGroup` and its inner fields; compare the values of two builds |
 | `data/` | the published run; `data/fields.md` has every field |

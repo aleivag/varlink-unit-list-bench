@@ -1,0 +1,166 @@
+core: compute physical_memory() and system_tasks_max() once per io.systemd.Unit.List() call
+
+Both describe the machine, not a unit, but EffectiveMemoryMax/High, MemoryAvailable and
+EffectiveTasksMax recompute them for every unit (system_tasks_max() even twice), reading
+/proc/sys/kernel/threads-max, pid_max, /proc/1/cgroup and the root memory.max/pids.max each time.
+List() now opens a batch; the first unit computes them and the rest of the call reuses the values.
+
+Applies on top of patches/0001-bench-inner-field-filter.patch, independent of the ndr-* series
+(ndr-3 touches the same loop in vl_method_list_units(), so applying both needs a small merge).
+Proposal, not upstream.
+
+diff --git a/src/core/cgroup.c b/src/core/cgroup.c
+index 341761f..8922665 100644
+--- a/src/core/cgroup.c
++++ b/src/core/cgroup.c
+@@ -3512,6 +3512,8 @@ Unit* manager_get_unit_by_pidref(Manager *m, PidRef *pid) {
+         return NULL;
+ }
+ 
++static uint64_t manager_physical_memory(Manager *m);
++
+ int unit_get_memory_available(Unit *u, uint64_t *ret) {
+         uint64_t available = UINT64_MAX, current = 0;
+ 
+@@ -3538,7 +3540,7 @@ int unit_get_memory_available(Unit *u, uint64_t *ret) {
+                 /* in case of error, previous current propagates as lower bound */
+ 
+                 if (unit_has_name(u, SPECIAL_ROOT_SLICE))
+-                        unit_limit = physical_memory();
++                        unit_limit = manager_physical_memory(u->manager);
+                 else if (unit_context->memory_max == UINT64_MAX && unit_context->memory_high == UINT64_MAX)
+                         continue;
+                 unit_limit = MIN3(unit_limit, unit_context->memory_max, unit_context->memory_high);
+@@ -3743,6 +3745,51 @@ int unit_get_ip_accounting(
+         return r;
+ }
+ 
++/* physical_memory() and system_tasks_max() read several files. They describe the machine, not a unit, so
++ * during a call that reports on many units they are computed once (see manager_batch_begin()). */
++static uint64_t manager_physical_memory(Manager *m) {
++        assert(m);
++
++        if (m->batch_id == 0)
++                return physical_memory();
++        if (m->batch_physical_memory_id != m->batch_id) {
++                m->batch_physical_memory = physical_memory();
++                m->batch_physical_memory_id = m->batch_id;
++        }
++        return m->batch_physical_memory;
++}
++
++static uint64_t manager_system_tasks_max(Manager *m) {
++        assert(m);
++
++        if (m->batch_id == 0)
++                return system_tasks_max();
++        if (m->batch_tasks_max_id != m->batch_id) {
++                m->batch_tasks_max = system_tasks_max();
++                m->batch_tasks_max_id = m->batch_id;
++        }
++        return m->batch_tasks_max;
++}
++
++/* Same as cgroup_tasks_max_resolve(), with the system's maximum taken from manager_system_tasks_max(). */
++static uint64_t unit_tasks_max_resolve(Unit *u, const CGroupTasksMax *tasks_max) {
++        uint64_t t;
++
++        if (tasks_max->scale == 0)
++                return tasks_max->value;
++        if (tasks_max->value == 0)
++                return 0;
++
++        t = manager_system_tasks_max(u->manager);
++        if (tasks_max->value == tasks_max->scale)
++                return t;
++
++        assert(t > 0);
++        if (tasks_max->value > UINT64_MAX / t) /* overflow? */
++                return UINT64_MAX;
++        return t * tasks_max->value / tasks_max->scale;
++}
++
+ static uint64_t unit_get_effective_limit_one(Unit *u, CGroupLimitType type) {
+         CGroupContext *cc;
+ 
+@@ -3753,9 +3800,9 @@ static uint64_t unit_get_effective_limit_one(Unit *u, CGroupLimitType type) {
+                 switch (type) {
+                         case CGROUP_LIMIT_MEMORY_MAX:
+                         case CGROUP_LIMIT_MEMORY_HIGH:
+-                                return physical_memory();
++                                return manager_physical_memory(u->manager);
+                         case CGROUP_LIMIT_TASKS_MAX:
+-                                return system_tasks_max();
++                                return manager_system_tasks_max(u->manager);
+                         default:
+                                 assert_not_reached();
+                 }
+@@ -3767,7 +3814,7 @@ static uint64_t unit_get_effective_limit_one(Unit *u, CGroupLimitType type) {
+                 case CGROUP_LIMIT_MEMORY_HIGH:
+                         return cc->memory_high;
+                 case CGROUP_LIMIT_TASKS_MAX:
+-                        return cgroup_tasks_max_resolve(&cc->tasks_max);
++                        return unit_tasks_max_resolve(u, &cc->tasks_max);
+                 default:
+                         assert_not_reached();
+         }
+diff --git a/src/core/manager.h b/src/core/manager.h
+index 4f32213..53a6ba6 100644
+--- a/src/core/manager.h
++++ b/src/core/manager.h
+@@ -303,6 +303,12 @@ typedef struct Manager {
+         Set *unit_path_cache;
+         uint64_t unit_cache_timestamp_hash;
+ 
++        /* While a call reports on many units at once (io.systemd.Unit.List()), batch_id is non-zero, and
++         * values that describe the whole machine are computed once and reused for the rest of the call. */
++        uint64_t batch_id, batch_id_last;
++        uint64_t batch_physical_memory_id, batch_physical_memory;
++        uint64_t batch_tasks_max_id, batch_tasks_max;
++
+         /* We don't have support for atomically enabling/disabling units, and unit_file_state might become
+          * outdated if such operations failed half-way. Therefore, we set this flag if changes to unit files
+          * are made, and reset it after daemon-reload. If set, we report that daemon-reload is needed through
+@@ -611,6 +617,14 @@ Unit *manager_get_unit(Manager *m, const char *name);
+ int manager_get_job_from_dbus_path(Manager *m, const char *s, Job **_j);
+ 
+ bool manager_unit_cache_should_retry_load(Unit *u);
++static inline void manager_batch_begin(Manager *m) {
++        m->batch_id = ++m->batch_id_last;
++}
++
++static inline void manager_batch_end(Manager *m) {
++        m->batch_id = 0;
++}
++
+ int manager_load_unit_prepare(Manager *m, const char *name, const char *path, sd_bus_error *e, Unit **ret);
+ int manager_load_unit(Manager *m, const char *name, const char *path, sd_bus_error *e, Unit **ret);
+ int manager_dispatch_external_fd_to_unit(Manager *m, const char *unit_id, const char *fdname, uint64_t index, int fd, const char *log_context);
+diff --git a/src/core/varlink-unit.c b/src/core/varlink-unit.c
+index ca2e14a..cee2e0f 100644
+--- a/src/core/varlink-unit.c
++++ b/src/core/varlink-unit.c
+@@ -753,6 +753,8 @@ int vl_method_list_units(sd_varlink *link, sd_json_variant *parameters, sd_varli
+         if (r < 0)
+                 return r;
+ 
++        manager_batch_begin(manager);
++
+         HASHMAP_FOREACH_KEY(unit, k, manager->units) {
+                 /* ignore aliases */
+                 if (k != unit->id)
+@@ -763,10 +765,13 @@ int vl_method_list_units(sd_varlink *link, sd_json_variant *parameters, sd_varli
+                         continue; /* silently skip units the caller is not allowed to see */
+ 
+                 r = list_unit_one(link, unit, &fields);
+-                if (r < 0)
++                if (r < 0) {
++                        manager_batch_end(manager);
+                         return r;
++                }
+         }
+ 
++        manager_batch_end(manager);
+         return 0;
+ }
+ 

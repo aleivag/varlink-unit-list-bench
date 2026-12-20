@@ -1,0 +1,39 @@
+cgroup-util: read cgroup attributes with one read() instead of stdio
+
+cg_get_attribute() used read_one_line_file(), which goes through stdio: openat, fstat, a tty
+ioctl, two reads and close. read_virtual_file() needs openat, fstat, one read and close.
+
+Applies on top of cg-3-memory-available-reads.patch. Proposal, not upstream.
+
+diff --git a/src/basic/cgroup-util.c b/src/basic/cgroup-util.c
+index e3c35da..32fa5b3 100644
+--- a/src/basic/cgroup-util.c
++++ b/src/basic/cgroup-util.c
+@@ -1651,16 +1651,25 @@ int cg_set_attribute(const char *path, const char *attribute, const char *value)
+ }
+ 
+ int cg_get_attribute(const char *path, const char *attribute, char **ret) {
+-        _cleanup_free_ char *p = NULL;
++        _cleanup_free_ char *p = NULL, *s = NULL;
+         int r;
+ 
+         assert(attribute);
++        assert(ret);
+ 
+         r = cg_get_path(path, attribute, &p);
+         if (r < 0)
+                 return r;
+ 
+-        return read_one_line_file(p, ret);
++        /* read_one_line_file() goes through stdio: open, fstat, a tty ioctl and two reads. These are small
++         * kernfs files, so one read is enough. Like read_one_line_file(), return the first line. */
++        r = read_virtual_file(p, SIZE_MAX, &s, /* ret_size= */ NULL);
++        if (r < 0)
++                return r;
++
++        s[strcspn(s, "\n")] = 0;
++        *ret = TAKE_PTR(s);
++        return 0;
+ }
+ 
+ int cg_get_attribute_as_uint64(const char *path, const char *attribute, uint64_t *ret) {

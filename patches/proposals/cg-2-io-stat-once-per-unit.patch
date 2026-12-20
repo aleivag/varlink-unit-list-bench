@@ -1,0 +1,70 @@
+core: read io.stat once per unit for the four IO counters
+
+unit_get_io_accounting() refreshes all four counters from one read of io.stat, but the JSON
+builder called it once per IO field. Read it for the first IO field and take the other three
+from io_accounting_last.
+
+Applies on top of cg-1-machine-values-once-per-call.patch. Proposal, not upstream.
+
+diff --git a/src/core/varlink-cgroup.c b/src/core/varlink-cgroup.c
+index 3f1b2cf..209a3f7 100644
+--- a/src/core/varlink-cgroup.c
++++ b/src/core/varlink-cgroup.c
+@@ -523,8 +523,14 @@ empty:
+         return 0;
+ }
+ 
++typedef struct IOCounterContext {
++        Unit *unit;
++        int state; /* 0: io.stat not read yet, 1: read, < 0: the error from reading it */
++} IOCounterContext;
++
+ static int get_io_counter_build_json(sd_json_variant **ret, const char *name, void *userdata) {
+-        Unit *u = ASSERT_PTR(userdata);
++        IOCounterContext *ctx = ASSERT_PTR(userdata);
++        Unit *u = ASSERT_PTR(ctx->unit);
+         CGroupIOAccountingMetric metric;
+         uint64_t value;
+         int r;
+@@ -535,7 +541,16 @@ static int get_io_counter_build_json(sd_json_variant **ret, const char *name, vo
+         metric = cgroup_io_accounting_metric_from_string(name);
+         assert(metric >= 0);
+ 
+-        r = unit_get_io_accounting(u, metric, &value);
++        /* One read of io.stat refreshes all four counters (io_accounting_last), so read it for the first IO
++         * field only and take the others from there. */
++        if (ctx->state == 0) {
++                r = unit_get_io_accounting(u, metric, &value);
++                ctx->state = r < 0 ? r : 1;
++        } else if (ctx->state > 0) {
++                value = ASSERT_PTR(unit_get_cgroup_runtime(u))->io_accounting_last[metric];
++                r = 0;
++        } else
++                r = ctx->state;
+         if (r == -ENODATA)
+                 goto empty;
+         if (r < 0)
+@@ -563,6 +578,8 @@ int unit_cgroup_runtime_build_json(sd_json_variant **ret, const char *name, void
+                 return 0;
+         }
+ 
++        IOCounterContext io = { .unit = u };
++
+         return json_buildo_filtered(ret, bench_inner_filter,
+ 
+                         /* ID */
+@@ -593,10 +610,10 @@ int unit_cgroup_runtime_build_json(sd_json_variant **ret, const char *name, void
+                         JSON_BUILD_PAIR_CALLBACK_NON_NULL("IPEgressPackets", get_ip_counter_build_json, u),
+ 
+                         /* IO */
+-                        JSON_BUILD_PAIR_CALLBACK_NON_NULL("IOReadBytes", get_io_counter_build_json, u),
+-                        JSON_BUILD_PAIR_CALLBACK_NON_NULL("IOReadOperations", get_io_counter_build_json, u),
+-                        JSON_BUILD_PAIR_CALLBACK_NON_NULL("IOWriteBytes", get_io_counter_build_json, u),
+-                        JSON_BUILD_PAIR_CALLBACK_NON_NULL("IOWriteOperations", get_io_counter_build_json, u),
++                        JSON_BUILD_PAIR_CALLBACK_NON_NULL("IOReadBytes", get_io_counter_build_json, &io),
++                        JSON_BUILD_PAIR_CALLBACK_NON_NULL("IOReadOperations", get_io_counter_build_json, &io),
++                        JSON_BUILD_PAIR_CALLBACK_NON_NULL("IOWriteBytes", get_io_counter_build_json, &io),
++                        JSON_BUILD_PAIR_CALLBACK_NON_NULL("IOWriteOperations", get_io_counter_build_json, &io),
+ 
+                         /* OOM */
+                         SD_JSON_BUILD_PAIR_UNSIGNED("OOMKills", crt->oom_kill_last),

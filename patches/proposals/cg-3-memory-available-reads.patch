@@ -1,0 +1,83 @@
+core: MemoryAvailable reads memory.current only where needed
+
+unit_get_memory_available() read memory.current at every level from the unit up to -.slice,
+but only uses it at levels with a memory limit. Read it only there, and read a slice's value
+once per List() call, since every unit below the slice shares it.
+
+Applies on top of cg-2-io-stat-once-per-unit.patch. Proposal, not upstream.
+
+diff --git a/src/core/cgroup.c b/src/core/cgroup.c
+index 8922665..fdc5adb 100644
+--- a/src/core/cgroup.c
++++ b/src/core/cgroup.c
+@@ -3514,8 +3514,31 @@ Unit* manager_get_unit_by_pidref(Manager *m, PidRef *pid) {
+ 
+ static uint64_t manager_physical_memory(Manager *m);
+ 
++/* memory.current of a slice, read once per call that reports on many units: all the units below the slice
++ * share it. Like unit_get_memory_accounting(), leaves *ret alone on failure. */
++static int slice_get_memory_current(Unit *u, uint64_t *ret) {
++        uint64_t v;
++        int r;
++
++        CGroupRuntime *crt = unit_get_cgroup_runtime(u);
++        if (!crt || u->manager->batch_id == 0)
++                return unit_get_memory_accounting(u, CGROUP_MEMORY_CURRENT, ret);
++
++        if (crt->memory_current_batch_id != u->manager->batch_id) {
++                r = unit_get_memory_accounting(u, CGROUP_MEMORY_CURRENT, &v);
++                crt->memory_current_batch_r = r;
++                crt->memory_current_batch = r >= 0 ? v : 0;
++                crt->memory_current_batch_id = u->manager->batch_id;
++        }
++        if (crt->memory_current_batch_r < 0)
++                return crt->memory_current_batch_r;
++        *ret = crt->memory_current_batch;
++        return 0;
++}
++
+ int unit_get_memory_available(Unit *u, uint64_t *ret) {
+         uint64_t available = UINT64_MAX, current = 0;
++        Unit *start = u;
+ 
+         assert(u);
+         assert(ret);
+@@ -3536,15 +3559,18 @@ int unit_get_memory_available(Unit *u, uint64_t *ret) {
+                 if (!unit_context)
+                         return -ENODATA;
+ 
+-                (void) unit_get_memory_accounting(u, CGROUP_MEMORY_CURRENT, &current);
+-                /* in case of error, previous current propagates as lower bound */
+-
+                 if (unit_has_name(u, SPECIAL_ROOT_SLICE))
+                         unit_limit = manager_physical_memory(u->manager);
+                 else if (unit_context->memory_max == UINT64_MAX && unit_context->memory_high == UINT64_MAX)
+-                        continue;
++                        continue; /* no limit at this level, so its memory.current isn't needed */
+                 unit_limit = MIN3(unit_limit, unit_context->memory_max, unit_context->memory_high);
+ 
++                /* in case of error, previous current propagates as lower bound */
++                if (u == start)
++                        (void) unit_get_memory_accounting(u, CGROUP_MEMORY_CURRENT, &current);
++                else
++                        (void) slice_get_memory_current(u, &current);
++
+                 unit_available = LESS_BY(unit_limit, current);
+                 available = MIN(unit_available, available);
+         } while ((u = UNIT_GET_SLICE(u)));
+diff --git a/src/core/cgroup.h b/src/core/cgroup.h
+index e3d33ad..ff6593e 100644
+--- a/src/core/cgroup.h
++++ b/src/core/cgroup.h
+@@ -279,6 +279,11 @@ typedef struct CGroupRuntime {
+         uint64_t io_accounting_base[_CGROUP_IO_ACCOUNTING_METRIC_MAX];
+         uint64_t io_accounting_last[_CGROUP_IO_ACCOUNTING_METRIC_MAX]; /* the most recently read value */
+ 
++        /* memory.current as read during the call with this batch ID (see manager_batch_begin()) */
++        uint64_t memory_current_batch_id;
++        uint64_t memory_current_batch;
++        int memory_current_batch_r;
++
+         /* Counterparts in the cgroup filesystem */
+         char *cgroup_path;
+         uint64_t cgroup_id;

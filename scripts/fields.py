@@ -3,6 +3,8 @@
 
 Usage: fields.py path/to/bench.json > data/fields.md
 Rows are sorted by cost. Fields with a page in details/ are linked.
+If proposals.json is next to bench.json, tables with a field that a proposed
+patch makes cheaper get a "potential decrease" column.
 """
 
 import json
@@ -22,6 +24,22 @@ def details(name):
 if len(sys.argv) != 2:
     raise SystemExit(__doc__)
 d = json.load(open(sys.argv[1]))
+proposals_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), "proposals.json")
+proposals = json.load(open(proposals_path))["fields"] if os.path.exists(proposals_path) else {}
+
+
+def decrease(name):
+    """'−91 % (ndr-1–3)' for a field that proposals make cheaper, from same-session measurements."""
+    p = proposals.get(name)
+    if not p:
+        return ""
+    if p.get("note"):
+        return p["note"]
+    pct = 100 * (p["baseline"] - p["after"]) / p["baseline"]
+    if pct < 5:
+        return f"none ({p['patches']})"
+    return f"−{pct:.0f} % ({p['patches']})"
+
 
 O = []
 P = O.append
@@ -46,16 +64,30 @@ for sec in sections:
 P("")
 
 
-def table(rows, linkify=False):
-    P("| field | µs/unit |")
-    P("|---|---:|")
+def table(rows, linkify=False, prefix=""):
+    with_proposals = any(prefix + f in proposals for f, _ in rows)
+    if with_proposals:
+        P("| field | µs/unit | potential decrease |")
+        P("|---|---:|---|")
+    else:
+        P("| field | µs/unit |")
+        P("|---|---:|")
     for f, v in sorted(rows, key=lambda x: -x[1]):
         link = details(f) if linkify else None
         cell = f"[`{f}`]({link})" if link else f"`{f}`"
-        P(f"| {cell} | {v:.1f} |")
-    P(f"| **sum** | **{sum(v for _, v in rows):.1f}** |")
+        extra = f" {decrease(prefix + f)} |" if with_proposals else ""
+        P(f"| {cell} | {v:.1f} |{extra}")
+    extra = " |" if with_proposals else ""
+    P(f"| **sum** | **{sum(v for _, v in rows):.1f}** |{extra}")
 
 
+if proposals:
+    P(
+        "The **potential decrease** column shows how much cheaper a field got with the prototype "
+        "patches in [patches/proposals/](../patches/proposals), measured against a baseline in the "
+        "same session (see [proposals.json](proposals.json) and the "
+        "[README](../README.md#proposed-improvements)).\n"
+    )
 P("## Top-level fields\n")
 P(
     '`fields: ["context.ID", <field>]` vs `fields: ["context.ID"]`. '
@@ -76,5 +108,5 @@ for sec in sections:
         "that baseline, while each row also pays the fixed cost of a non-empty object, so the "
         "rows don't add up exactly to the section's top-level cost.\n"
     )
-    table(d["inner"][sec])
+    table(d["inner"][sec], prefix=sec + ".")
 print("\n".join(O))

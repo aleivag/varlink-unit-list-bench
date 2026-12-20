@@ -93,6 +93,117 @@ The median shows the difference in CPU speed between the two machines.
 fail with `ENOENT` before anything is opened, so those programs barely affect
 it.
 
+## Making it cheaper
+
+Of the 23 files opened per unit, 14 are repeated reads or describe the whole
+machine. Four prototype patches in [`patches/proposals/`](../patches/proposals)
+remove them without changing the values. Each applies on top of the previous
+one. Measured in the same VM session (1000 units, 31 rounds):
+
+| build | µs/unit | files opened per unit | syscalls per unit |
+|---|---:|---:|---:|
+| baseline | 90.1 | 23 (+5 failed) | 130 |
+| + cg-1 | 60.0 | 14 | 76 |
+| + cg-1, cg-2 | 51.4 | 11 | 64 |
+| + cg-1 … cg-3 | 46.0 | 9 | 52 |
+| + cg-1 … cg-4 | 41.9 | 9 | 38 |
+
+The fields that change the most:
+
+| field | baseline | + cg-1 | + cg-1 … cg-3 | + cg-1 … cg-4 |
+|---|---:|---:|---:|---:|
+| `MemoryAvailable` | 18.3 | 13.4 | 6.6 | 4.6 |
+| `EffectiveTasksMax` | 15.4 | 0.7 | 0.8 | 0.7 |
+| `EffectiveMemoryMax` | 5.5 | 0.8 | 0.7 | 0.5 |
+| `EffectiveMemoryHigh` | 5.5 | 0.7 | 0.7 | 0.6 |
+
+The per-field numbers of every build are in
+[`data/proposals.json`](../data/proposals.json), and
+[`data/fields.md`](../data/fields.md#inside-runtimecgroup) has them as a
+**potential decrease** column.
+
+### cg-1: machine-wide values once per call
+
+[`cg-1-machine-values-once-per-call.patch`](../patches/proposals/cg-1-machine-values-once-per-call.patch).
+
+`physical_memory()` and `system_tasks_max()` read `/proc/sys/kernel/threads-max`,
+`pid_max`, `/proc/1/cgroup` and the root `memory.max`/`pids.max`. They describe
+the machine, so their value is the same for every unit, but `MemoryAvailable`,
+`EffectiveMemoryMax/High` and `EffectiveTasksMax` recomputed them per unit
+(`system_tasks_max()` twice).
+
+The patch gives the manager a *batch*: `List()` starts one before walking the
+units and ends it afterwards. During a batch, the first unit computes the two
+values and the others reuse them. Outside a batch, for example over D-Bus,
+nothing changes. A new call starts a new batch, so a `sysctl` change shows up
+in the next call.
+
+That removes 9 opens and 5 failed opens per unit.
+
+### cg-2: `io.stat` once per unit
+
+[`cg-2-io-stat-once-per-unit.patch`](../patches/proposals/cg-2-io-stat-once-per-unit.patch).
+
+`unit_get_io_accounting()` already refreshes all four counters
+(`io_accounting_last`) from one read of `io.stat`, but returns only the one
+asked for, and the JSON builder called it four times. With the patch, the
+first IO field reads `io.stat` and the other three take their values from
+that read. A single IO field asked for alone costs the same as before, so
+the gain only shows when all four are emitted: 3 opens less per unit.
+
+### cg-3: `MemoryAvailable` reads only what it uses
+
+[`cg-3-memory-available-reads.patch`](../patches/proposals/cg-3-memory-available-reads.patch).
+
+`unit_get_memory_available()` walks from the unit up to `-.slice` and read
+`memory.current` at every level, but only uses it at levels with a memory
+limit. Here `app.slice` has none, so its read was wasted. With the patch, it
+reads `memory.current` only where there is a limit. For slices, which every
+unit below them shares, it reads it once per call. 2 opens less per unit
+here, more in deeper slice trees.
+
+### cg-4: no stdio for attribute reads
+
+[`cg-4-cg-get-attribute-without-stdio.patch`](../patches/proposals/cg-4-cg-get-attribute-without-stdio.patch).
+
+`cg_get_attribute()` used `read_one_line_file()`, which goes through stdio:
+`openat`, `fstat`, a tty `ioctl` that fails, two `read`s and `close`. The patch
+uses `read_virtual_file()` instead: `openat`, `fstat`, one `read`, `close`. It
+saves about 0.5 µs per file, which is within the noise of a single field but
+shows on the whole object (46.0 → 41.9 µs/unit). Every caller of
+`cg_get_attribute()` benefits.
+
+### Checks
+
+`scripts/cg-check.sh` dumps `runtime.CGroup` for all 1000 units, and
+`scripts/cg-compare.py` compares two dumps unit by unit. Every build matched
+the baseline:
+
+- **exactly** for `Path`, the effective limits, the `IO*` counters,
+  `TasksCurrent`, the OOM counters, and which fields are present;
+- **by median** for the memory and CPU values, which move a little between
+  two test managers. All medians were within a few percent, most of them
+  identical.
+
+It also checks that per-call values don't go stale. With
+`kernel.threads-max=20000`, `EffectiveTasksMax` changed from 19126 to 3000 in
+the very next call, and back after restoring it, on every build.
+
+### What's left
+
+Nine files per unit, one per live value: five memory counters, `cpu.stat`,
+`io.stat`, `pids.current`, and the unit's own `memory.current` for
+`MemoryAvailable`. cgroupfs has no way to read several of them at once.
+
+- **`MemoryAvailable` could share `memory.current` with `MemoryCurrent`**
+  when both are emitted. That's one file less. Not measured.
+- **`cpu.stat` is read with `read_full_file()`** (`cg_get_keyed_attribute()`):
+  `openat`, two `fstat`s, two `read`s and `close`. cg-4 doesn't change it;
+  a single `read()` would save two syscalls there too.
+- **Ask for less.** Clients that only want the cgroup `ID` and `Path` would
+  pay about 1.4 µs/unit instead of 42–90, if the API let them ask for those
+  alone.
+
 ## Notes
 
 - **The ID and the usage are very different costs.** The cgroup `ID`/`Path`
@@ -103,13 +214,15 @@ it.
 - **Some of the work is the same for every unit.**
   - `physical_memory()` and `system_tasks_max()` describe the machine, not
     the unit. They are recomputed for every unit, by `MemoryAvailable`,
-    `EffectiveMemoryMax/High` and `EffectiveTasksMax`.
+    `EffectiveMemoryMax/High` and `EffectiveTasksMax`
+    ([cg-1](#cg-1-machine-wide-values-once-per-call) fixes this).
   - `EffectiveTasksMax` calls `system_tasks_max()` twice per unit: once to
     resolve the unit's own `TasksMax=` (a percentage by default,
     `DefaultTasksMax=15%`) and once for the root slice.
-  - The slices' `memory.current` is re-read for every unit below them.
+  - The slices' `memory.current` is re-read for every unit below them
+    ([cg-3](#cg-3-memoryavailable-reads-only-what-it-uses) fixes this).
 - **`io.stat` is read four times per unit**, once per IO field, although one
-  read has all four values.
+  read has all four values ([cg-2](#cg-2-iostat-once-per-unit) fixes this).
 - **The rows add up to more than the object** (121 vs 90 µs/unit). A counter
   measured alone also pays the fixed cost of a non-empty object, and probably
   some cache warm-up that the counters share when they are read together.

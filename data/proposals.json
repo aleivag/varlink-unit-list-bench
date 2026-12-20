@@ -1,0 +1,290 @@
+{
+ "about": "Same-session measurements of the prototype patches in patches/proposals/, in the Lima VM of data/meta.json, 1000 units, 31 rounds, same paired method as bench.py. 'baseline' is the unpatched build measured in the same session, 'after' the build with all patches of the series. fields.py turns these into the 'potential decrease' column of fields.md; 'note' replaces the percentage where a per-field number would mislead.",
+ "fields": {
+  "runtime.NeedDaemonReload": {
+   "baseline": 259.9,
+   "after": 23.1,
+   "patches": "ndr-1–3"
+  },
+  "runtime.CGroup": {
+   "baseline": 90.1,
+   "after": 41.9,
+   "patches": "cg-1–4"
+  },
+  "runtime.CGroup.EffectiveTasksMax": {
+   "baseline": 15.4,
+   "after": 0.7,
+   "patches": "cg-1"
+  },
+  "runtime.CGroup.EffectiveMemoryMax": {
+   "baseline": 5.5,
+   "after": 0.5,
+   "patches": "cg-1"
+  },
+  "runtime.CGroup.EffectiveMemoryHigh": {
+   "baseline": 5.5,
+   "after": 0.6,
+   "patches": "cg-1"
+  },
+  "runtime.CGroup.MemoryAvailable": {
+   "baseline": 18.3,
+   "after": 4.6,
+   "patches": "cg-1, cg-3, cg-4"
+  },
+  "runtime.CGroup.IOReadBytes": {
+   "baseline": 5.3,
+   "after": 6.6,
+   "patches": "cg-2",
+   "note": "one io.stat read shared by all 4 (cg-2)"
+  },
+  "runtime.CGroup.IOReadOperations": {
+   "baseline": 6.0,
+   "after": 6.7,
+   "patches": "cg-2",
+   "note": "one io.stat read shared by all 4 (cg-2)"
+  },
+  "runtime.CGroup.IOWriteBytes": {
+   "baseline": 5.7,
+   "after": 6.5,
+   "patches": "cg-2",
+   "note": "one io.stat read shared by all 4 (cg-2)"
+  },
+  "runtime.CGroup.IOWriteOperations": {
+   "baseline": 6.7,
+   "after": 6.6,
+   "patches": "cg-2",
+   "note": "one io.stat read shared by all 4 (cg-2)"
+  },
+  "runtime.CGroup.MemoryCurrent": {
+   "baseline": 5.7,
+   "after": 4.4,
+   "patches": "cg-4",
+   "note": "≈ −0.5 µs, within noise (cg-4)"
+  },
+  "runtime.CGroup.MemoryPeak": {
+   "baseline": 7.0,
+   "after": 4.4,
+   "patches": "cg-4",
+   "note": "≈ −0.5 µs, within noise (cg-4)"
+  },
+  "runtime.CGroup.MemorySwapCurrent": {
+   "baseline": 6.6,
+   "after": 4.4,
+   "patches": "cg-4",
+   "note": "≈ −0.5 µs, within noise (cg-4)"
+  },
+  "runtime.CGroup.MemorySwapPeak": {
+   "baseline": 5.3,
+   "after": 4.5,
+   "patches": "cg-4",
+   "note": "≈ −0.5 µs, within noise (cg-4)"
+  },
+  "runtime.CGroup.MemoryZSwapCurrent": {
+   "baseline": 6.4,
+   "after": 5.0,
+   "patches": "cg-4",
+   "note": "≈ −0.5 µs, within noise (cg-4)"
+  },
+  "runtime.CGroup.TasksCurrent": {
+   "baseline": 5.0,
+   "after": 6.4,
+   "patches": "cg-4",
+   "note": "≈ −0.5 µs, within noise (cg-4)"
+  }
+ },
+ "series": {
+  "runtime.NeedDaemonReload": {
+   "builds": [
+    "baseline",
+    "ndr-1",
+    "ndr-1–2",
+    "ndr-1–3"
+   ],
+   "us_per_unit": [
+    259.9,
+    33.8,
+    29.1,
+    23.1
+   ],
+   "syscalls_per_unit": [
+    766,
+    55,
+    31,
+    20
+   ],
+   "full_list_ms": [
+    554,
+    313,
+    309,
+    295
+   ]
+  },
+  "runtime.CGroup": {
+   "builds": [
+    "baseline",
+    "cg-1",
+    "cg-1–2",
+    "cg-1–3",
+    "cg-1–4"
+   ],
+   "us_per_unit": [
+    90.1,
+    60.0,
+    51.4,
+    46.0,
+    41.9
+   ],
+   "files_opened_per_unit": [
+    23,
+    14,
+    11,
+    9,
+    9
+   ],
+   "syscalls_per_unit": [
+    130,
+    76,
+    64,
+    52,
+    38
+   ],
+   "inner_us_per_unit": {
+    "A": {
+     "ID": 0.41,
+     "Path": 0.89,
+     "MemoryCurrent": 5.71,
+     "MemoryPeak": 7.02,
+     "MemorySwapCurrent": 6.55,
+     "MemorySwapPeak": 5.26,
+     "MemoryZSwapCurrent": 6.39,
+     "MemoryAvailable": 18.29,
+     "EffectiveMemoryMax": 5.53,
+     "EffectiveMemoryHigh": 5.51,
+     "EffectiveMemoryNodes": -0.11,
+     "CPUUsageNSec": 6.93,
+     "EffectiveCPUs": 0.04,
+     "TasksCurrent": 5.0,
+     "EffectiveTasksMax": 15.45,
+     "IPIngressBytes": 0.02,
+     "IPIngressPackets": 0.02,
+     "IPEgressBytes": 0.05,
+     "IPEgressPackets": 0.01,
+     "IOReadBytes": 5.28,
+     "IOReadOperations": 6.05,
+     "IOWriteBytes": 5.72,
+     "IOWriteOperations": 6.67,
+     "OOMKills": 0.53,
+     "ManagedOOMKills": 0.51
+    },
+    "cg1": {
+     "ID": 0.44,
+     "Path": 0.96,
+     "MemoryCurrent": 5.98,
+     "MemoryPeak": 5.87,
+     "MemorySwapCurrent": 5.44,
+     "MemorySwapPeak": 5.99,
+     "MemoryZSwapCurrent": 5.47,
+     "MemoryAvailable": 13.42,
+     "EffectiveMemoryMax": 0.75,
+     "EffectiveMemoryHigh": 0.66,
+     "EffectiveMemoryNodes": 0.01,
+     "CPUUsageNSec": 6.89,
+     "EffectiveCPUs": -0.0,
+     "TasksCurrent": 5.22,
+     "EffectiveTasksMax": 0.65,
+     "IPIngressBytes": 0.06,
+     "IPIngressPackets": -0.05,
+     "IPEgressBytes": 0.06,
+     "IPEgressPackets": 0.07,
+     "IOReadBytes": 6.34,
+     "IOReadOperations": 5.74,
+     "IOWriteBytes": 4.9,
+     "IOWriteOperations": 6.31,
+     "OOMKills": 0.49,
+     "ManagedOOMKills": 0.55
+    },
+    "cg2": {
+     "ID": 0.38,
+     "Path": 0.84,
+     "MemoryCurrent": 4.93,
+     "MemoryPeak": 5.16,
+     "MemorySwapCurrent": 5.05,
+     "MemorySwapPeak": 5.45,
+     "MemoryZSwapCurrent": 5.44,
+     "MemoryAvailable": 11.24,
+     "EffectiveMemoryMax": 0.65,
+     "EffectiveMemoryHigh": 0.62,
+     "EffectiveMemoryNodes": 0.02,
+     "CPUUsageNSec": 5.5,
+     "EffectiveCPUs": 0.02,
+     "TasksCurrent": 5.01,
+     "EffectiveTasksMax": 0.63,
+     "IPIngressBytes": 0.02,
+     "IPIngressPackets": 0.05,
+     "IPEgressBytes": 0.05,
+     "IPEgressPackets": 0.05,
+     "IOReadBytes": 5.22,
+     "IOReadOperations": 6.4,
+     "IOWriteBytes": 5.76,
+     "IOWriteOperations": 4.97,
+     "OOMKills": 0.5,
+     "ManagedOOMKills": 0.51
+    },
+    "cg3": {
+     "ID": 0.35,
+     "Path": 0.8,
+     "MemoryCurrent": 5.33,
+     "MemoryPeak": 5.29,
+     "MemorySwapCurrent": 6.15,
+     "MemorySwapPeak": 6.24,
+     "MemoryZSwapCurrent": 6.63,
+     "MemoryAvailable": 6.61,
+     "EffectiveMemoryMax": 0.71,
+     "EffectiveMemoryHigh": 0.7,
+     "EffectiveMemoryNodes": 0.04,
+     "CPUUsageNSec": 6.87,
+     "EffectiveCPUs": 0.04,
+     "TasksCurrent": 6.28,
+     "EffectiveTasksMax": 0.84,
+     "IPIngressBytes": 0.09,
+     "IPIngressPackets": -0.0,
+     "IPEgressBytes": -0.0,
+     "IPEgressPackets": 0.03,
+     "IOReadBytes": 5.03,
+     "IOReadOperations": 4.91,
+     "IOWriteBytes": 4.96,
+     "IOWriteOperations": 4.87,
+     "OOMKills": 0.4,
+     "ManagedOOMKills": 0.44
+    },
+    "cg4": {
+     "ID": 0.36,
+     "Path": 0.78,
+     "MemoryCurrent": 4.42,
+     "MemoryPeak": 4.44,
+     "MemorySwapCurrent": 4.43,
+     "MemorySwapPeak": 4.48,
+     "MemoryZSwapCurrent": 5.01,
+     "MemoryAvailable": 4.64,
+     "EffectiveMemoryMax": 0.53,
+     "EffectiveMemoryHigh": 0.61,
+     "EffectiveMemoryNodes": 0.02,
+     "CPUUsageNSec": 5.5,
+     "EffectiveCPUs": 0.17,
+     "TasksCurrent": 6.39,
+     "EffectiveTasksMax": 0.71,
+     "IPIngressBytes": 0.03,
+     "IPIngressPackets": 0.01,
+     "IPEgressBytes": 0.07,
+     "IPEgressPackets": 0.04,
+     "IOReadBytes": 6.64,
+     "IOReadOperations": 6.7,
+     "IOWriteBytes": 6.52,
+     "IOWriteOperations": 6.63,
+     "OOMKills": 0.5,
+     "ManagedOOMKills": 0.5
+    }
+   }
+  }
+ }
+}
