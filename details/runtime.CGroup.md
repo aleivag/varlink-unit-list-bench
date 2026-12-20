@@ -119,8 +119,8 @@ The fields that change the most:
 
 The per-field numbers of every build are in
 [`data/proposals.json`](../data/proposals.json), and
-[`data/fields.md`](../data/fields.md#inside-runtimecgroup) has them as a
-**potential decrease** column.
+[`data/fields.md`](../data/fields.md#inside-runtimecgroup) has them in its
+**with proposals** column.
 
 ### cg-1: machine-wide values once per call
 

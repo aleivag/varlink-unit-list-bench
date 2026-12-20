@@ -14,17 +14,17 @@ Median over 31 back-to-back pairs of (request with the field − the same reques
 - [Inside context.Kill](#inside-contextkill)
 - [Inside context.Exec](#inside-contextexec)
 
-The **potential decrease** column shows how much cheaper a field got with the prototype patches in [patches/proposals/](../patches/proposals), measured against a baseline in the same session (see [proposals.json](proposals.json) and the [README](../README.md#proposed-improvements)).
+The **with proposals** column shows what a field would cost in this run with the prototype patches in [patches/proposals/](../patches/proposals): its µs/unit here, scaled by the after/baseline ratio measured for those patches in one session (see [proposals.json](proposals.json) and the [README](../README.md#proposed-improvements)). The decrease in parentheses is relative to the field itself.
 
 ## Top-level fields
 
 `fields: ["context.ID", <field>]` vs `fields: ["context.ID"]`. Linked fields have a page in [details/](../details) that explains what they show and where the time goes.
 
-| field | µs/unit | potential decrease |
+| field | µs/unit | with proposals: µs/unit (decrease) |
 |---|---:|---|
-| [`runtime.NeedDaemonReload`](../details/runtime.NeedDaemonReload.md) | 260.2 | −91 % (ndr-1–3) |
+| [`runtime.NeedDaemonReload`](../details/runtime.NeedDaemonReload.md) | 260.2 | 23.1 (−91 %, ndr-1–3) |
 | [`context.Exec`](../details/context.Exec.md) | 99.8 |  |
-| [`runtime.CGroup`](../details/runtime.CGroup.md) | 89.6 | −53 % (cg-1–4) |
+| [`runtime.CGroup`](../details/runtime.CGroup.md) | 89.6 | 41.7 (−53 %, cg-1–4) |
 | [`context.CGroup`](../details/context.CGroup.md) | 19.8 |  |
 | [`context.Service`](../details/context.Service.md) | 14.2 |  |
 | [`runtime.Service`](../details/runtime.Service.md) | 13.0 |  |
@@ -135,7 +135,18 @@ The **potential decrease** column shows how much cheaper a field got with the pr
 | `context.Scope` | 0.1 |  |
 | `context.FailureAction` | 0.1 |  |
 | `context.ID` | 0.0 |  |
-| **sum** | **578.2** | |
+| **sum** | **578.2** | **293.2 (−49 %)** |
+
+### How much does the total decrease after all the proposals?
+
+| | now | with all proposals | decrease |
+|---|---:|---:|---:|
+| `runtime.NeedDaemonReload` | 260.2 µs/unit | 23.1 µs/unit | 237.1 µs/unit, 41 % of the sum |
+| `runtime.CGroup` | 89.6 µs/unit | 41.7 µs/unit | 48.0 µs/unit, 8 % of the sum |
+| **sum of the top-level fields** | **578.2 µs/unit** | **293.2 µs/unit** | **−49 %** |
+| **full List() of 1000 units** | **607 ms** | **≈ 322 ms** | **−47 %** |
+
+The full List() estimate subtracts the per-unit savings times the number of units from the measured full List(). The proposals for different fields apply independently of each other.
 
 ## Inside runtime.Service
 
@@ -232,10 +243,10 @@ What it shows and why it costs what it costs: [details/runtime.CGroup.md](../det
 
 `runtime.CGroup` reduced to <field> vs reduced to an empty object. Values that are computed whether or not they are emitted (plain arguments rather than callbacks) are part of that baseline, while each row also pays the fixed cost of a non-empty object, so the rows don't add up exactly to the section's top-level cost.
 
-| field | µs/unit | potential decrease |
+| field | µs/unit | with proposals: µs/unit (decrease) |
 |---|---:|---|
-| `MemoryAvailable` | 18.8 | −75 % (cg-1, cg-3, cg-4) |
-| `EffectiveTasksMax` | 16.3 | −95 % (cg-1) |
+| `MemoryAvailable` | 18.8 | 4.7 (−75 %, cg-1, cg-3, cg-4) |
+| `EffectiveTasksMax` | 16.3 | 0.7 (−95 %, cg-1) |
 | `MemorySwapPeak` | 7.6 | ≈ −0.5 µs, within noise (cg-4) |
 | `MemoryZSwapCurrent` | 7.2 | ≈ −0.5 µs, within noise (cg-4) |
 | `MemorySwapCurrent` | 7.1 | ≈ −0.5 µs, within noise (cg-4) |
@@ -245,8 +256,8 @@ What it shows and why it costs what it costs: [details/runtime.CGroup.md](../det
 | `IOReadOperations` | 6.3 | one io.stat read shared by all 4 (cg-2) |
 | `IOReadBytes` | 6.3 | one io.stat read shared by all 4 (cg-2) |
 | `TasksCurrent` | 6.1 | ≈ −0.5 µs, within noise (cg-4) |
-| `EffectiveMemoryHigh` | 5.5 | −89 % (cg-1) |
-| `EffectiveMemoryMax` | 5.5 | −91 % (cg-1) |
+| `EffectiveMemoryHigh` | 5.5 | 0.6 (−89 %, cg-1) |
+| `EffectiveMemoryMax` | 5.5 | 0.5 (−91 %, cg-1) |
 | `IOWriteBytes` | 5.4 | one io.stat read shared by all 4 (cg-2) |
 | `IOWriteOperations` | 5.3 | one io.stat read shared by all 4 (cg-2) |
 | `Path` | 1.0 |  |
@@ -259,7 +270,7 @@ What it shows and why it costs what it costs: [details/runtime.CGroup.md](../det
 | `IPIngressBytes` | 0.0 |  |
 | `EffectiveCPUs` | 0.0 |  |
 | `IPEgressBytes` | 0.0 |  |
-| **sum** | **120.9** | |
+| **sum** | **120.9** | whole `runtime.CGroup`: 41.7 (−53 %, cg-1–4) |
 
 ## Inside context.CGroup
 

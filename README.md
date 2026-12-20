@@ -201,9 +201,14 @@ These are cheap: 13.0 and 14.2 µs/unit.
 ## Proposed improvements
 
 Prototype patches that make the two most syscall-heavy fields cheaper without
-changing their answers. Every field they affect has a **potential decrease**
-column in [`data/fields.md`](data/fields.md), from the same-session
-measurements in [`data/proposals.json`](data/proposals.json).
+changing their answers. Together they would take the sum of the top-level
+fields from 578 to about 293 µs/unit (−49 %), and a full `List()` of the 1000
+units from 607 to about 322 ms (−47 %).
+
+Every field they affect has a **with proposals** column in
+[`data/fields.md`](data/fields.md), with the totals at the end of its
+top-level table. The numbers come from the same-session measurements in
+[`data/proposals.json`](data/proposals.json).
 
 ### Cheaper runtime.NeedDaemonReload
 
@@ -384,7 +389,7 @@ syscalls), and the syscall counts from `strace -c` on the test manager:
 | `scripts/stop-manager.sh` | stops the test manager and removes its runtime directory |
 | `patches/` | the measurement-only patch |
 | `patches/proposals/` | prototype patches that make `runtime.NeedDaemonReload` and `runtime.CGroup` cheaper; not applied by `fetch.sh` |
-| `data/proposals.json` | same-session measurements of the proposals; the **potential decrease** column of `data/fields.md` |
+| `data/proposals.json` | same-session measurements of the proposals; the **with proposals** column of `data/fields.md` |
 | `scripts/ndr-check.sh` | measures `runtime.NeedDaemonReload` on the current build, counts its syscalls and checks its answers |
 | `scripts/cg-check.sh`, `scripts/cg-compare.py` | the same for `runtime.CGroup` and its inner fields; compare the values of two builds |
 | `data/` | the published run; `data/fields.md` has every field |
