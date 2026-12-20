@@ -1,0 +1,44 @@
+core: build the Limits object in one go
+
+rlimit_table_with_defaults_build_json() merged the 16 limits into the object one at a time,
+which copies the growing object 16 times. Build it with one sd_json_buildo() instead.
+
+Applies on top of ex-1-process-values-once-per-call.patch. Proposal, not upstream.
+
+diff --git a/src/core/varlink-execute.c b/src/core/varlink-execute.c
+index c3e3901..f78c6ca 100644
+--- a/src/core/varlink-execute.c
++++ b/src/core/varlink-execute.c
+@@ -316,18 +316,23 @@ static int rlimit_table_with_defaults_build_json(sd_json_variant **ret, const ch
+         assert(ret);
+         assert(name);
+ 
++        const struct rlimit *rl[_RLIMIT_MAX];
+         for (int i = 0; i < _RLIMIT_MAX; i++) {
+-                const struct rlimit *rl = c->rlimit[i] ?: m->defaults.rlimit[i];
+-                if (!rl && s && s->rlimit_valid[i])
+-                        rl = &s->rlimit[i];
+-
+-                r = sd_json_variant_merge_objectbo(
+-                        &v,
+-                        JSON_BUILD_PAIR_CALLBACK_NON_NULL(rlimit_to_string(i), rlimit_build_json, (void*) rl));
+-                if (r < 0)
+-                        return r;
++                rl[i] = c->rlimit[i] ?: m->defaults.rlimit[i];
++                if (!rl[i] && s && s->rlimit_valid[i])
++                        rl[i] = &s->rlimit[i];
+         }
+ 
++        /* One object with all 16 limits. Merging them in one at a time copies the growing object 16 times. */
++        assert_cc(_RLIMIT_MAX == 16);
++#define LIMIT(i) JSON_BUILD_PAIR_CALLBACK_NON_NULL(rlimit_to_string(i), rlimit_build_json, (void*) rl[i])
++        r = sd_json_buildo(&v,
++                        LIMIT(0), LIMIT(1), LIMIT(2), LIMIT(3), LIMIT(4), LIMIT(5), LIMIT(6), LIMIT(7),
++                        LIMIT(8), LIMIT(9), LIMIT(10), LIMIT(11), LIMIT(12), LIMIT(13), LIMIT(14), LIMIT(15));
++#undef LIMIT
++        if (r < 0)
++                return r;
++
+         *ret = TAKE_PTR(v);
+         return 0;
+ }

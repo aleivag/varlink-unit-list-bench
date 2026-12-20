@@ -23,7 +23,7 @@ The **with proposals** column shows what a field would cost in this run with the
 | field | µs/unit | with proposals: µs/unit (decrease) |
 |---|---:|---|
 | [`runtime.NeedDaemonReload`](../details/runtime.NeedDaemonReload.md) | 260.2 | 23.1 (−91 %, ndr-1–3) |
-| [`context.Exec`](../details/context.Exec.md) | 99.8 |  |
+| [`context.Exec`](../details/context.Exec.md) | 99.8 | 79.0 (−21 %, ex-1–3) |
 | [`runtime.CGroup`](../details/runtime.CGroup.md) | 89.6 | 41.7 (−53 %, cg-1–4) |
 | [`context.CGroup`](../details/context.CGroup.md) | 19.8 |  |
 | [`context.Service`](../details/context.Service.md) | 14.2 |  |
@@ -135,16 +135,17 @@ The **with proposals** column shows what a field would cost in this run with the
 | `context.Scope` | 0.1 |  |
 | `context.FailureAction` | 0.1 |  |
 | `context.ID` | 0.0 |  |
-| **sum** | **578.2** | **293.2 (−49 %)** |
+| **sum** | **578.2** | **272.4 (−53 %)** |
 
 ### How much does the total decrease after all the proposals?
 
 | | now | with all proposals | decrease |
 |---|---:|---:|---:|
 | `runtime.NeedDaemonReload` | 260.2 µs/unit | 23.1 µs/unit | 237.1 µs/unit, 41 % of the sum |
+| `context.Exec` | 99.8 µs/unit | 79.0 µs/unit | 20.8 µs/unit, 4 % of the sum |
 | `runtime.CGroup` | 89.6 µs/unit | 41.7 µs/unit | 48.0 µs/unit, 8 % of the sum |
-| **sum of the top-level fields** | **578.2 µs/unit** | **293.2 µs/unit** | **−49 %** |
-| **full List() of 1000 units** | **607 ms** | **≈ 322 ms** | **−47 %** |
+| **sum of the top-level fields** | **578.2 µs/unit** | **272.4 µs/unit** | **−53 %** |
+| **full List() of 1000 units** | **607 ms** | **≈ 301 ms** | **−50 %** |
 
 The full List() estimate subtracts the per-unit savings times the number of units from the measured full List(). The proposals for different fields apply independently of each other.
 
@@ -376,146 +377,146 @@ What it shows and why it costs what it costs: [details/context.Exec.md](../detai
 
 `context.Exec` reduced to <field> vs reduced to an empty object. Values that are computed whether or not they are emitted (plain arguments rather than callbacks) are part of that baseline, while each row also pays the fixed cost of a non-empty object, so the rows don't add up exactly to the section's top-level cost.
 
-| field | µs/unit |
-|---|---:|
-| `Limits` | 15.5 |
-| `CapabilityBoundingSet` | 11.6 |
-| `RootImagePolicy` | 3.9 |
-| `MountImagePolicy` | 3.9 |
-| `ExtensionImagePolicy` | 3.8 |
-| `NoNewPrivileges` | 2.4 |
-| `RestrictNamespaces` | 2.3 |
-| `DelegateNamespaces` | 2.0 |
-| `WorkingDirectory` | 1.6 |
-| `LogLevelMax` | 1.5 |
-| `IOSchedulingClass` | 1.5 |
-| `PrivateDevices` | 1.4 |
-| `StandardOutput` | 1.4 |
-| `ProtectHostname` | 1.4 |
-| `StandardInput` | 1.4 |
-| `ProtectKernelTunables` | 1.4 |
-| `ProtectControlGroups` | 1.4 |
-| `MemoryDenyWriteExecute` | 1.4 |
-| `SystemCallErrorNumber` | 1.4 |
-| `ProtectKernelLogs` | 1.4 |
-| `StandardError` | 1.3 |
-| `RestrictSUIDSGID` | 1.3 |
-| `PrivateUsers` | 1.3 |
-| `ProtectKernelModules` | 1.3 |
-| `RestrictRealtime` | 1.3 |
-| `PrivatePBF` | 1.3 |
-| `PrivateIPC` | 1.3 |
-| `MemoryTHP` | 1.3 |
-| `OOMScoreAdjust` | 1.3 |
-| `PrivateNetwork` | 1.3 |
-| `SyslogFacility` | 1.3 |
-| `SyslogLevelPrefix` | 1.3 |
-| `LockPersonality` | 1.3 |
-| `ProtectSystem` | 1.3 |
-| `ProtectProc` | 1.3 |
-| `RemoveIPC` | 1.3 |
-| `PrivatePIDs` | 1.3 |
-| `TimerSlackNSec` | 1.3 |
-| `SyslogLevel` | 1.3 |
-| `IOSchedulingPriority` | 1.2 |
-| `ProtectHome` | 1.2 |
-| `CPUSchedulingPolicy` | 1.2 |
-| `Environment` | 1.2 |
-| `ProtectClock` | 1.2 |
-| `ProcSubset` | 1.2 |
-| `RuntimeDirectoryPreserve` | 1.2 |
-| `PrivateTmp` | 1.2 |
-| `KeyringMode` | 1.2 |
-| `IgnoreSIGPIPE` | 1.2 |
-| `CPUSchedulingPriority` | 1.2 |
-| `MountAPIVFS` | 1.2 |
-| `Nice` | 1.2 |
-| `RootEphemeral` | 1.2 |
-| `CPUSchedulingResetOnFork` | 1.1 |
-| `BPFDelegateAttachments` | 1.1 |
-| `BPFDelegatePrograms` | 1.1 |
-| `BPFDelegateCommands` | 1.1 |
-| `CoredumpFilter` | 1.0 |
-| `UtmpMode` | 1.0 |
-| `BPFDelegateMaps` | 1.0 |
-| `DynamicUser` | 0.9 |
-| `BindLogSockets` | 0.9 |
-| `UMask` | 0.8 |
-| `NoExecPaths` | 0.3 |
-| `LogFilterPatterns` | 0.2 |
-| `StandardInputData` | 0.2 |
-| `TTYVHangup` | 0.2 |
-| `AmbientCapabilities` | 0.1 |
-| `RootHashSignature` | 0.1 |
-| `NUMAMask` | 0.1 |
-| `BindPaths` | 0.1 |
-| `StandardOutputFileDescriptorName` | 0.1 |
-| `ReadWritePaths` | 0.1 |
-| `SystemCallArchitectures` | 0.1 |
-| `TTYColumns` | 0.1 |
-| `SystemCallLog` | 0.1 |
-| `SystemCallFilter` | 0.1 |
-| `CPUAffinity` | 0.1 |
-| `InaccessiblePaths` | 0.1 |
-| `LoadCredential` | 0.0 |
-| `UnsetEnvironment` | 0.0 |
-| `UserNamespacePath` | 0.0 |
-| `TTYPath` | 0.0 |
-| `LoadCredentialEncrypted` | 0.0 |
-| `SetCredential` | 0.0 |
-| `RootHashSignaturePath` | 0.0 |
-| `RootDirectory` | 0.0 |
-| `LogExtraFields` | 0.0 |
-| `EnvironmentFiles` | 0.0 |
-| `PrivateMounts` | 0.0 |
-| `TemporaryFileSystem` | 0.0 |
-| `ExecPaths` | 0.0 |
-| `MemoryKSM` | 0.0 |
-| `LogsDirectory` | 0.0 |
-| `BindReadOnlyPaths` | 0.0 |
-| `UtmpIdentifier` | 0.0 |
-| `SupplementaryGroups` | 0.0 |
-| `SecureBits` | 0.0 |
-| `NetworkNamespacePath` | 0.0 |
-| `RootHash` | 0.0 |
-| `LogNamespace` | 0.0 |
-| `TTYRows` | 0.0 |
-| `RestrictAddressFamilies` | 0.0 |
-| `SetLoginEnvironment` | 0.0 |
-| `StateDirectory` | 0.0 |
-| `CacheDirectory` | 0.0 |
-| `PAMName` | 0.0 |
-| `SELinuxContext` | 0.0 |
-| `StandardErrorFileDescriptorName` | -0.0 |
-| `RootMStack` | -0.0 |
-| `ExecSearchPath` | -0.0 |
-| `RootHashPath` | -0.0 |
-| `MountFlags` | -0.0 |
-| `Group` | -0.0 |
-| `TTYReset` | -0.0 |
-| `ImportCredential` | -0.0 |
-| `User` | -0.0 |
-| `SmackProcessLabel` | -0.0 |
-| `ExtensionImages` | -0.0 |
-| `TimeoutCleanUSec` | -0.0 |
-| `IOUringFilter` | -0.0 |
-| `MountImages` | -0.0 |
-| `ConfigurationDirectory` | -0.0 |
-| `RootVerity` | -0.0 |
-| `ReadOnlyPaths` | -0.0 |
-| `NUMAPolicy` | -0.0 |
-| `RuntimeDirectory` | -0.0 |
-| `RootImage` | -0.0 |
-| `StandardInputFileDescriptorName` | -0.0 |
-| `AppArmorProfile` | -0.0 |
-| `IPCNamespacePath` | -0.0 |
-| `TTYVTDisallocate` | -0.0 |
-| `RestrictFilesystems` | -0.0 |
-| `RootImageOptions` | -0.1 |
-| `ExtensionDirectories` | -0.1 |
-| `LogRateLimit` | -0.1 |
-| `SyslogIdentifier` | -0.1 |
-| `SetCredentialEncrypted` | -0.1 |
-| `PassEnvironment` | -0.1 |
-| `Personality` | -0.2 |
-| **sum** | **115.4** |
+| field | µs/unit | with proposals: µs/unit (decrease) |
+|---|---:|---|
+| `Limits` | 15.5 | 7.5 (−52 %, ex-1, ex-2) |
+| `CapabilityBoundingSet` | 11.6 | 6.4 (−45 %, ex-3) |
+| `RootImagePolicy` | 3.9 | 2.1 (−46 %, ex-3) |
+| `MountImagePolicy` | 3.9 | 2.3 (−41 %, ex-3) |
+| `ExtensionImagePolicy` | 3.8 | 2.0 (−46 %, ex-3) |
+| `NoNewPrivileges` | 2.4 |  |
+| `RestrictNamespaces` | 2.3 | 1.5 (−32 %, ex-3) |
+| `DelegateNamespaces` | 2.0 | 1.3 (−35 %, ex-3) |
+| `WorkingDirectory` | 1.6 |  |
+| `LogLevelMax` | 1.5 |  |
+| `IOSchedulingClass` | 1.5 | syscall read once per call (ex-1); within noise |
+| `PrivateDevices` | 1.4 |  |
+| `StandardOutput` | 1.4 |  |
+| `ProtectHostname` | 1.4 |  |
+| `StandardInput` | 1.4 |  |
+| `ProtectKernelTunables` | 1.4 |  |
+| `ProtectControlGroups` | 1.4 |  |
+| `MemoryDenyWriteExecute` | 1.4 |  |
+| `SystemCallErrorNumber` | 1.4 |  |
+| `ProtectKernelLogs` | 1.4 |  |
+| `StandardError` | 1.3 |  |
+| `RestrictSUIDSGID` | 1.3 |  |
+| `PrivateUsers` | 1.3 |  |
+| `ProtectKernelModules` | 1.3 |  |
+| `RestrictRealtime` | 1.3 |  |
+| `PrivatePBF` | 1.3 |  |
+| `PrivateIPC` | 1.3 |  |
+| `MemoryTHP` | 1.3 |  |
+| `OOMScoreAdjust` | 1.3 |  |
+| `PrivateNetwork` | 1.3 |  |
+| `SyslogFacility` | 1.3 |  |
+| `SyslogLevelPrefix` | 1.3 |  |
+| `LockPersonality` | 1.3 |  |
+| `ProtectSystem` | 1.3 |  |
+| `ProtectProc` | 1.3 |  |
+| `RemoveIPC` | 1.3 |  |
+| `PrivatePIDs` | 1.3 |  |
+| `TimerSlackNSec` | 1.3 | syscall read once per call (ex-1); within noise |
+| `SyslogLevel` | 1.3 |  |
+| `IOSchedulingPriority` | 1.2 | syscall read once per call (ex-1); within noise |
+| `ProtectHome` | 1.2 |  |
+| `CPUSchedulingPolicy` | 1.2 | syscall read once per call (ex-1); within noise |
+| `Environment` | 1.2 |  |
+| `ProtectClock` | 1.2 |  |
+| `ProcSubset` | 1.2 |  |
+| `RuntimeDirectoryPreserve` | 1.2 |  |
+| `PrivateTmp` | 1.2 |  |
+| `KeyringMode` | 1.2 |  |
+| `IgnoreSIGPIPE` | 1.2 |  |
+| `CPUSchedulingPriority` | 1.2 | syscall read once per call (ex-1); within noise |
+| `MountAPIVFS` | 1.2 |  |
+| `Nice` | 1.2 | syscall read once per call (ex-1); within noise |
+| `RootEphemeral` | 1.2 |  |
+| `CPUSchedulingResetOnFork` | 1.1 |  |
+| `BPFDelegateAttachments` | 1.1 |  |
+| `BPFDelegatePrograms` | 1.1 |  |
+| `BPFDelegateCommands` | 1.1 |  |
+| `CoredumpFilter` | 1.0 | syscall read once per call (ex-1); within noise |
+| `UtmpMode` | 1.0 |  |
+| `BPFDelegateMaps` | 1.0 |  |
+| `DynamicUser` | 0.9 |  |
+| `BindLogSockets` | 0.9 |  |
+| `UMask` | 0.8 |  |
+| `NoExecPaths` | 0.3 |  |
+| `LogFilterPatterns` | 0.2 |  |
+| `StandardInputData` | 0.2 |  |
+| `TTYVHangup` | 0.2 |  |
+| `AmbientCapabilities` | 0.1 |  |
+| `RootHashSignature` | 0.1 |  |
+| `NUMAMask` | 0.1 |  |
+| `BindPaths` | 0.1 |  |
+| `StandardOutputFileDescriptorName` | 0.1 |  |
+| `ReadWritePaths` | 0.1 |  |
+| `SystemCallArchitectures` | 0.1 |  |
+| `TTYColumns` | 0.1 |  |
+| `SystemCallLog` | 0.1 |  |
+| `SystemCallFilter` | 0.1 |  |
+| `CPUAffinity` | 0.1 |  |
+| `InaccessiblePaths` | 0.1 |  |
+| `LoadCredential` | 0.0 |  |
+| `UnsetEnvironment` | 0.0 |  |
+| `UserNamespacePath` | 0.0 |  |
+| `TTYPath` | 0.0 |  |
+| `LoadCredentialEncrypted` | 0.0 |  |
+| `SetCredential` | 0.0 |  |
+| `RootHashSignaturePath` | 0.0 |  |
+| `RootDirectory` | 0.0 |  |
+| `LogExtraFields` | 0.0 |  |
+| `EnvironmentFiles` | 0.0 |  |
+| `PrivateMounts` | 0.0 |  |
+| `TemporaryFileSystem` | 0.0 |  |
+| `ExecPaths` | 0.0 |  |
+| `MemoryKSM` | 0.0 |  |
+| `LogsDirectory` | 0.0 |  |
+| `BindReadOnlyPaths` | 0.0 |  |
+| `UtmpIdentifier` | 0.0 |  |
+| `SupplementaryGroups` | 0.0 |  |
+| `SecureBits` | 0.0 |  |
+| `NetworkNamespacePath` | 0.0 |  |
+| `RootHash` | 0.0 |  |
+| `LogNamespace` | 0.0 |  |
+| `TTYRows` | 0.0 |  |
+| `RestrictAddressFamilies` | 0.0 |  |
+| `SetLoginEnvironment` | 0.0 |  |
+| `StateDirectory` | 0.0 |  |
+| `CacheDirectory` | 0.0 |  |
+| `PAMName` | 0.0 |  |
+| `SELinuxContext` | 0.0 |  |
+| `StandardErrorFileDescriptorName` | -0.0 |  |
+| `RootMStack` | -0.0 |  |
+| `ExecSearchPath` | -0.0 |  |
+| `RootHashPath` | -0.0 |  |
+| `MountFlags` | -0.0 |  |
+| `Group` | -0.0 |  |
+| `TTYReset` | -0.0 |  |
+| `ImportCredential` | -0.0 |  |
+| `User` | -0.0 |  |
+| `SmackProcessLabel` | -0.0 |  |
+| `ExtensionImages` | -0.0 |  |
+| `TimeoutCleanUSec` | -0.0 |  |
+| `IOUringFilter` | -0.0 |  |
+| `MountImages` | -0.0 |  |
+| `ConfigurationDirectory` | -0.0 |  |
+| `RootVerity` | -0.0 |  |
+| `ReadOnlyPaths` | -0.0 |  |
+| `NUMAPolicy` | -0.0 |  |
+| `RuntimeDirectory` | -0.0 |  |
+| `RootImage` | -0.0 |  |
+| `StandardInputFileDescriptorName` | -0.0 |  |
+| `AppArmorProfile` | -0.0 |  |
+| `IPCNamespacePath` | -0.0 |  |
+| `TTYVTDisallocate` | -0.0 |  |
+| `RestrictFilesystems` | -0.0 |  |
+| `RootImageOptions` | -0.1 |  |
+| `ExtensionDirectories` | -0.1 |  |
+| `LogRateLimit` | -0.1 |  |
+| `SyslogIdentifier` | -0.1 |  |
+| `SetCredentialEncrypted` | -0.1 |  |
+| `PassEnvironment` | -0.1 |  |
+| `Personality` | -0.2 |  |
+| **sum** | **115.4** | whole `context.Exec`: 79.0 (−21 %, ex-1–3) |

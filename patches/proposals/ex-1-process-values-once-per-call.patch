@@ -1,0 +1,187 @@
+core: read the manager's own process values once per io.systemd.Unit.List() call
+
+For settings a unit doesn't set, context.Exec reports the manager's own value: up to 16 getrlimit(),
+getpriority(), sched_getscheduler(), sched_getparam(), ioprio_get(), PR_GET_TIMERSLACK, and
+/proc/self/coredump_filter and oom_score_adj. They describe the manager process, so during a
+List() call (cg-1's batch) they are read once and reused for every unit.
+
+Applies on top of cg-4-cg-get-attribute-without-stdio.patch (uses cg-1's batch). Proposal, not upstream.
+
+diff --git a/src/core/varlink-execute.c b/src/core/varlink-execute.c
+index 6ec8500..c3e3901 100644
+--- a/src/core/varlink-execute.c
++++ b/src/core/varlink-execute.c
+@@ -38,6 +38,73 @@
+ #define JSON_BUILD_PAIR_MOUNT_PROPAGATION_FLAG(name, s) \
+         SD_JSON_BUILD_PAIR_CONDITION(!isempty(s), name, JSON_BUILD_STRING_UNDERSCORIFY(s))
+ 
++/* Unset values are reported as the manager's own: getpriority(), getrlimit(), /proc/self/coredump_filter
++ * and so on. They describe the manager process, not the unit, so during a call that reports on many units
++ * (see manager_batch_begin()) they are read once, for the first unit, and reused for the others. */
++typedef struct ProcessSnapshot {
++        uint64_t batch_id;
++        int nice, cpu_sched_policy, cpu_sched_priority, ioprio, oom_score_adjust;
++        uint64_t coredump_filter, timer_slack_nsec;
++        struct rlimit rlimit[_RLIMIT_MAX];
++        bool rlimit_valid[_RLIMIT_MAX];
++} ProcessSnapshot;
++
++static ProcessSnapshot process_snapshot;
++
++static const ProcessSnapshot* process_snapshot_get(Manager *m) {
++        assert(m);
++
++        if (m->batch_id == 0)
++                return NULL;
++
++        if (process_snapshot.batch_id != m->batch_id) {
++                /* With every *_set flag false, the getters below return the manager's own values. */
++                static const ExecContext unset = { .timer_slack_nsec = NSEC_INFINITY };
++                ProcessSnapshot *s = &process_snapshot;
++
++                s->nice = exec_context_get_nice(&unset);
++                s->cpu_sched_policy = exec_context_get_cpu_sched_policy(&unset);
++                s->cpu_sched_priority = exec_context_get_cpu_sched_priority(&unset);
++                s->ioprio = exec_context_get_effective_ioprio(&unset);
++                s->oom_score_adjust = exec_context_get_oom_score_adjust(&unset);
++                s->coredump_filter = exec_context_get_coredump_filter(&unset);
++                s->timer_slack_nsec = exec_context_get_timer_slack_nsec(&unset);
++                for (int i = 0; i < _RLIMIT_MAX; i++)
++                        s->rlimit_valid[i] = getrlimit(i, &s->rlimit[i]) >= 0;
++                s->batch_id = m->batch_id;
++        }
++
++        return &process_snapshot;
++}
++
++static int exec_nice(const ExecContext *c, const ProcessSnapshot *s) {
++        return c->nice_set || !s ? exec_context_get_nice(c) : s->nice;
++}
++
++static int exec_cpu_sched_policy(const ExecContext *c, const ProcessSnapshot *s) {
++        return c->cpu_sched_set || !s ? exec_context_get_cpu_sched_policy(c) : s->cpu_sched_policy;
++}
++
++static int exec_cpu_sched_priority(const ExecContext *c, const ProcessSnapshot *s) {
++        return c->cpu_sched_set || !s ? exec_context_get_cpu_sched_priority(c) : s->cpu_sched_priority;
++}
++
++static int exec_ioprio(const ExecContext *c, const ProcessSnapshot *s) {
++        return c->ioprio_is_set || !s ? exec_context_get_effective_ioprio(c) : s->ioprio;
++}
++
++static int exec_oom_score_adjust(const ExecContext *c, const ProcessSnapshot *s) {
++        return c->oom_score_adjust_set || !s ? exec_context_get_oom_score_adjust(c) : s->oom_score_adjust;
++}
++
++static uint64_t exec_coredump_filter(const ExecContext *c, const ProcessSnapshot *s) {
++        return c->coredump_filter_set || !s ? exec_context_get_coredump_filter(c) : s->coredump_filter;
++}
++
++static uint64_t exec_timer_slack_nsec(const ExecContext *c, const ProcessSnapshot *s) {
++        return c->timer_slack_nsec != NSEC_INFINITY || !s ? exec_context_get_timer_slack_nsec(c) : s->timer_slack_nsec;
++}
++
+ static int working_directory_build_json(sd_json_variant **ret, const char *name, void *userdata) {
+         ExecContext *c = ASSERT_PTR(userdata);
+ 
+@@ -242,6 +309,7 @@ static int rlimit_table_with_defaults_build_json(sd_json_variant **ret, const ch
+         Unit *u = ASSERT_PTR(userdata);
+         Manager *m = ASSERT_PTR(u->manager);
+         ExecContext *c = ASSERT_PTR(unit_get_exec_context(u));
++        const ProcessSnapshot *s = process_snapshot_get(m);
+         _cleanup_(sd_json_variant_unrefp) sd_json_variant *v = NULL;
+         int r;
+ 
+@@ -249,9 +317,13 @@ static int rlimit_table_with_defaults_build_json(sd_json_variant **ret, const ch
+         assert(name);
+ 
+         for (int i = 0; i < _RLIMIT_MAX; i++) {
++                const struct rlimit *rl = c->rlimit[i] ?: m->defaults.rlimit[i];
++                if (!rl && s && s->rlimit_valid[i])
++                        rl = &s->rlimit[i];
++
+                 r = sd_json_variant_merge_objectbo(
+                         &v,
+-                        JSON_BUILD_PAIR_CALLBACK_NON_NULL(rlimit_to_string(i), rlimit_build_json, c->rlimit[i] ?: m->defaults.rlimit[i]));
++                        JSON_BUILD_PAIR_CALLBACK_NON_NULL(rlimit_to_string(i), rlimit_build_json, (void*) rl));
+                 if (r < 0)
+                         return r;
+         }
+@@ -261,14 +333,15 @@ static int rlimit_table_with_defaults_build_json(sd_json_variant **ret, const ch
+ }
+ 
+ static int cpu_sched_class_build_json(sd_json_variant **ret, const char *name, void *userdata) {
+-        ExecContext *c = ASSERT_PTR(userdata);
++        Unit *u = ASSERT_PTR(userdata);
++        ExecContext *c = ASSERT_PTR(unit_get_exec_context(u));
+         _cleanup_free_ char *s = NULL;
+         int r;
+ 
+         assert(ret);
+         assert(name);
+ 
+-        int p = exec_context_get_cpu_sched_policy(c);
++        int p = exec_cpu_sched_policy(c, process_snapshot_get(u->manager));
+         r = sched_policy_to_string_alloc(p, &s);
+         if (r < 0)
+                 return log_debug_errno(r, "Failed to convert sched policy to string: %m");
+@@ -346,14 +419,15 @@ static int numa_mask_build_json(sd_json_variant **ret, const char *name, void *u
+ }
+ 
+ static int ioprio_class_build_json(sd_json_variant **ret, const char *name, void *userdata) {
+-        ExecContext *c = ASSERT_PTR(userdata);
++        Unit *u = ASSERT_PTR(userdata);
++        ExecContext *c = ASSERT_PTR(unit_get_exec_context(u));
+         _cleanup_free_ char *s = NULL;
+         int r;
+ 
+         assert(ret);
+         assert(name);
+ 
+-        int ioprio = exec_context_get_effective_ioprio(c);
++        int ioprio = exec_ioprio(c, process_snapshot_get(u->manager));
+         r = ioprio_class_to_string_alloc(ioprio_prio_class(ioprio), &s);
+         if (r < 0)
+                 return log_debug_errno(r, "Failed to convert IO priority class to string: %m");
+@@ -834,6 +908,8 @@ int unit_exec_context_build_json(sd_json_variant **ret, const char *name, void *
+                 return 0;
+         }
+ 
++        const ProcessSnapshot *ps = process_snapshot_get(u->manager);
++
+         return json_buildo_filtered(ASSERT_PTR(ret), bench_inner_filter,
+ 
+                         /* Paths */
+@@ -895,23 +971,23 @@ int unit_exec_context_build_json(sd_json_variant **ret, const char *name, void *
+                         /* Process Properties */
+                         SD_JSON_BUILD_PAIR_CALLBACK("Limits", rlimit_table_with_defaults_build_json, u),
+                         JSON_BUILD_PAIR_UNSIGNED_NON_ZERO("UMask", c->umask),
+-                        JSON_BUILD_PAIR_UNSIGNED_NON_ZERO("CoredumpFilter", exec_context_get_coredump_filter(c)),
++                        JSON_BUILD_PAIR_UNSIGNED_NON_ZERO("CoredumpFilter", exec_coredump_filter(c, ps)),
+                         JSON_BUILD_PAIR_ENUM("KeyringMode", exec_keyring_mode_to_string(c->keyring_mode)),
+-                        JSON_BUILD_PAIR_INTEGER_NON_ZERO("OOMScoreAdjust", exec_context_get_oom_score_adjust(c)),
+-                        JSON_BUILD_PAIR_UNSIGNED_NOT_EQUAL("TimerSlackNSec", exec_context_get_timer_slack_nsec(c), NSEC_INFINITY),
++                        JSON_BUILD_PAIR_INTEGER_NON_ZERO("OOMScoreAdjust", exec_oom_score_adjust(c, ps)),
++                        JSON_BUILD_PAIR_UNSIGNED_NOT_EQUAL("TimerSlackNSec", exec_timer_slack_nsec(c, ps), NSEC_INFINITY),
+                         JSON_BUILD_PAIR_STRING_NON_EMPTY("Personality", personality_to_string(c->personality)),
+                         SD_JSON_BUILD_PAIR_BOOLEAN("IgnoreSIGPIPE", c->ignore_sigpipe),
+ 
+                         /* Scheduling */
+-                        SD_JSON_BUILD_PAIR_INTEGER("Nice", exec_context_get_nice(c)),
+-                        SD_JSON_BUILD_PAIR_CALLBACK("CPUSchedulingPolicy", cpu_sched_class_build_json, c),
+-                        SD_JSON_BUILD_PAIR_INTEGER("CPUSchedulingPriority", exec_context_get_cpu_sched_priority(c)),
++                        SD_JSON_BUILD_PAIR_INTEGER("Nice", exec_nice(c, ps)),
++                        SD_JSON_BUILD_PAIR_CALLBACK("CPUSchedulingPolicy", cpu_sched_class_build_json, u),
++                        SD_JSON_BUILD_PAIR_INTEGER("CPUSchedulingPriority", exec_cpu_sched_priority(c, ps)),
+                         SD_JSON_BUILD_PAIR_BOOLEAN("CPUSchedulingResetOnFork", c->cpu_sched_reset_on_fork),
+                         JSON_BUILD_PAIR_CALLBACK_NON_NULL("CPUAffinity", cpu_affinity_build_json, c),
+                         JSON_BUILD_PAIR_CALLBACK_NON_NULL("NUMAPolicy", numa_policy_build_json, c),
+                         JSON_BUILD_PAIR_CALLBACK_NON_NULL("NUMAMask", numa_mask_build_json, c),
+-                        SD_JSON_BUILD_PAIR_CALLBACK("IOSchedulingClass", ioprio_class_build_json, c),
+-                        SD_JSON_BUILD_PAIR_INTEGER("IOSchedulingPriority", ioprio_prio_data(exec_context_get_effective_ioprio(c))),
++                        SD_JSON_BUILD_PAIR_CALLBACK("IOSchedulingClass", ioprio_class_build_json, u),
++                        SD_JSON_BUILD_PAIR_INTEGER("IOSchedulingPriority", ioprio_prio_data(exec_ioprio(c, ps))),
+ 
+                         JSON_BUILD_PAIR_TRISTATE_NON_NULL("MemoryKSM", c->memory_ksm),
+                         JSON_BUILD_PAIR_ENUM("MemoryTHP", exec_memory_thp_to_string(c->memory_thp)),

@@ -1,0 +1,122 @@
+core: reuse the JSON of capability sets, the default image policy and namespace lists
+
+These are pure functions of a small input, and nearly every unit has the same input (all
+capabilities, the default image policy, no namespaces). Keep the JSON built for the last input
+of each field and hand out references to it.
+
+Applies on top of ex-2-limits-built-once.patch. Proposal, not upstream.
+
+diff --git a/src/core/varlink-execute.c b/src/core/varlink-execute.c
+index f78c6ca..4e6f6a4 100644
+--- a/src/core/varlink-execute.c
++++ b/src/core/varlink-execute.c
+@@ -105,6 +105,29 @@ static uint64_t exec_timer_slack_nsec(const ExecContext *c, const ProcessSnapsho
+         return c->timer_slack_nsec != NSEC_INFINITY || !s ? exec_context_get_timer_slack_nsec(c) : s->timer_slack_nsec;
+ }
+ 
++/* Some values are pure functions of a small input, and nearly every unit has the same input: all
++ * capabilities, the default image policy, no namespaces. Keep the JSON built for the last input of each
++ * field and hand out references to it. */
++typedef struct JsonCache {
++        bool valid;
++        uint64_t key;
++        sd_json_variant *v; /* may be NULL: the field is omitted for this input */
++} JsonCache;
++
++static bool json_cache_get(JsonCache *cache, uint64_t key, sd_json_variant **ret) {
++        if (!cache->valid || cache->key != key)
++                return false;
++        *ret = sd_json_variant_ref(cache->v);
++        return true;
++}
++
++static void json_cache_put(JsonCache *cache, uint64_t key, sd_json_variant *v) {
++        sd_json_variant_unref(cache->v);
++        cache->v = sd_json_variant_ref(v);
++        cache->key = key;
++        cache->valid = true;
++}
++
+ static int working_directory_build_json(sd_json_variant **ret, const char *name, void *userdata) {
+         ExecContext *c = ASSERT_PTR(userdata);
+ 
+@@ -168,11 +191,20 @@ static int image_policy_build_json(sd_json_variant **ret, const char *name, void
+         assert(ret);
+         assert(name);
+ 
++        /* Only the default policy is cached: a unit's own policy could be freed and another one allocated
++         * at the same address. */
++        static JsonCache default_cache = {};
++        if (!policy && json_cache_get(&default_cache, 0, ret))
++                return 0;
++
+         r = image_policy_to_string(policy ?: &image_policy_service, /* simplify= */ true, &s);
+         if (r < 0)
+                 return log_debug_errno(r, "Failed to convert image policy to string: %m");
+ 
+-        return sd_json_variant_new_string(ret, s);
++        r = sd_json_variant_new_string(ret, s);
++        if (r >= 0 && !policy)
++                json_cache_put(&default_cache, 0, *ret);
++        return r;
+ }
+ 
+ static int bind_paths_build_json(sd_json_variant **ret, const char *name, void *userdata) {
+@@ -267,16 +299,25 @@ static int capability_set_build_json(sd_json_variant **ret, const char *name, vo
+         assert(ret);
+         assert(name);
+ 
++        static JsonCache bounding_cache = {}, ambient_cache = {};
++        JsonCache *cache = streq(name, "CapabilityBoundingSet") ? &bounding_cache : &ambient_cache;
++        if (json_cache_get(cache, capability_set, ret))
++                return 0;
++
+         r = capability_set_to_strv(capability_set, &l);
+         if (r < 0)
+                 return log_debug_errno(r, "Failed to convert capability set to strv: %m");
+ 
+-        if (strv_isempty(l)) {
++        if (strv_isempty(l))
+                 *ret = NULL;
+-                return 0;
++        else {
++                r = sd_json_variant_new_array_strv(ret, l);
++                if (r < 0)
++                        return r;
+         }
+ 
+-        return sd_json_variant_new_array_strv(ret, l);
++        json_cache_put(cache, capability_set, *ret);
++        return 0;
+ }
+ 
+ static int secure_bits_build_json(sd_json_variant **ret, const char *name, void *userdata) {
+@@ -570,16 +611,25 @@ static int namespace_flags_build_json(sd_json_variant **ret, const char *name, v
+         assert(ret);
+         assert(name);
+ 
++        static JsonCache restrict_cache = {}, delegate_cache = {};
++        JsonCache *cache = streq(name, "RestrictNamespaces") ? &restrict_cache : &delegate_cache;
++        if (json_cache_get(cache, namespaces, ret))
++                return 0;
++
+         r = namespace_flags_to_strv(namespaces, &l);
+         if (r < 0)
+                 return log_debug_errno(r, "Failed to convert namespace flags to strv: %m");
+ 
+-        if (strv_isempty(l)) {
++        if (strv_isempty(l))
+                 *ret = NULL;
+-                return 0;
++        else {
++                r = sd_json_variant_new_array_strv(ret, l);
++                if (r < 0)
++                        return r;
+         }
+ 
+-        return sd_json_variant_new_array_strv(ret, l);
++        json_cache_put(cache, namespaces, *ret);
++        return 0;
+ }
+ 
+ static int private_bpf_delegate_commands_build_json(sd_json_variant **ret, const char *name, void *userdata) {

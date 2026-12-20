@@ -17,6 +17,7 @@ one field at a time.
 - [Proposed improvements](#proposed-improvements)
   - [Cheaper runtime.NeedDaemonReload](#cheaper-runtimeneeddaemonreload)
   - [Cheaper runtime.CGroup](#cheaper-runtimecgroup)
+  - [Cheaper context.Exec](#cheaper-contextexec)
 - [Field details](#field-details)
 - [Caveats](#caveats)
 - [Files](#files)
@@ -200,10 +201,11 @@ These are cheap: 13.0 and 14.2 µs/unit.
 
 ## Proposed improvements
 
-Prototype patches that make the two most syscall-heavy fields cheaper without
-changing their answers. Together they would take the sum of the top-level
-fields from 578 to about 293 µs/unit (−49 %), and a full `List()` of the 1000
-units from 607 to about 322 ms (−47 %).
+Prototype patches that make the three most expensive objects cheaper without
+changing their answers: `runtime.NeedDaemonReload`, `runtime.CGroup` and
+`context.Exec`. Together they would take the sum of the top-level fields from
+578 to about 272 µs/unit (−53 %), and a full `List()` of the 1000 units from
+607 to about 301 ms (−50 %).
 
 Every field they affect has a **with proposals** column in
 [`data/fields.md`](data/fields.md), with the totals at the end of its
@@ -315,6 +317,49 @@ To reproduce, after `./run.sh`, use `scripts/cg-check.sh LABEL results/cg`
 for each build and `scripts/cg-compare.py` to compare the dumps, as with the
 `ndr-*` patches.
 
+### Cheaper context.Exec
+
+[Details](details/context.Exec.md#making-it-cheaper).
+
+`context.Exec` is mostly JSON building rather than syscalls, but some of it
+is the same work for every unit. Three prototype patches in
+[`patches/proposals/`](patches/proposals) remove that work without changing
+a byte of the output. They apply on top of the `cg-*` series, because ex-1
+uses cg-1's per-call batch:
+
+1. [`ex-1-process-values-once-per-call.patch`](patches/proposals/ex-1-process-values-once-per-call.patch):
+   settings a unit doesn't set are reported as the manager's own (up to
+   16 `getrlimit()`s, `getpriority()`, the scheduler and IO priority, the timer
+   slack, `/proc/self/coredump_filter`). `List()` reads them once per call.
+2. [`ex-2-limits-built-once.patch`](patches/proposals/ex-2-limits-built-once.patch):
+   build the `Limits` object in one go instead of merging the 16 limits into
+   it one at a time.
+3. [`ex-3-reuse-repeated-json.patch`](patches/proposals/ex-3-reuse-repeated-json.patch):
+   keep the JSON of the capability sets, the default image policy and the
+   namespace lists, which nearly every unit shares, and reuse it.
+
+Measured in the same VM session, with 1000 units and 31 rounds:
+
+| build | `context.Exec` µs/unit | syscalls per unit |
+|---|---:|---:|
+| baseline (with the `cg-*` patches) | 100.0 | 26 |
+| + ex-1 | 97.9 (−2 %) | 0 |
+| + ex-1, ex-2 | 88.3 (−12 %) | 0 |
+| + ex-1 … ex-3 | 79.2 (−21 %) | 0 |
+
+- **The JSON matters more than the syscalls here.** ex-1 removes all 26
+  syscalls but saves only about 2 µs, because they don't touch files. ex-2
+  and ex-3 save about 19 µs: `Limits` goes from 15.7 to 7.6 µs/unit,
+  `CapabilityBoundingSet` from 8.7 to 4.8, and each image policy from 3.9 to
+  about 2.1.
+- **Same output.** For every build, `context.Exec` of all 1000 units was
+  byte-for-byte the same as the baseline (`scripts/object-compare.py`).
+- The baseline measured again after the series gave 101.0 µs/unit, so the
+  gain isn't drift.
+
+To reproduce: `scripts/object-check.sh context.Exec ExecContext LABEL results/ex`
+for each build, and `scripts/object-compare.py` to compare the dumps.
+
 ## Field details
 
 One page per nested object and expensive field. Each says what the field
@@ -388,8 +433,9 @@ syscalls), and the syscall counts from `strace -c` on the test manager:
 | `details/` | one page per nested object and expensive field: what it shows and where the time goes |
 | `scripts/stop-manager.sh` | stops the test manager and removes its runtime directory |
 | `patches/` | the measurement-only patch |
-| `patches/proposals/` | prototype patches that make `runtime.NeedDaemonReload` and `runtime.CGroup` cheaper; not applied by `fetch.sh` |
+| `patches/proposals/` | prototype patches that make `runtime.NeedDaemonReload`, `runtime.CGroup` and `context.Exec` cheaper; not applied by `fetch.sh` |
 | `data/proposals.json` | same-session measurements of the proposals; the **with proposals** column of `data/fields.md` |
 | `scripts/ndr-check.sh` | measures `runtime.NeedDaemonReload` on the current build, counts its syscalls and checks its answers |
 | `scripts/cg-check.sh`, `scripts/cg-compare.py` | the same for `runtime.CGroup` and its inner fields; compare the values of two builds |
+| `scripts/object-check.sh`, `scripts/object-compare.py` | the same for any nested object, with an exact comparison (for `context.*`) |
 | `data/` | the published run; `data/fields.md` has every field |
