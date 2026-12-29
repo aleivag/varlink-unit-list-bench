@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-23T16:45:28Z",
+  "systemd": "https://github.com/systemd/systemd @ a5a28b920e9e90a463558b181ea090a183fe316d",
+  "patches": "0000-unit-list-fields-45017-rebased.patch 0001-bench-inner-field-filter.patch",
+  "buildtype": "debugoptimized",
+  "kernel": "7.2.11-300.fc45.aarch64",
+  "cpu": "Apple M4 Pro",
+  "cpus": "8",
+  "environment": "Fedora 45 in a Lima VM (Apple Virtualization.framework, 8 vCPUs, 16 GiB), DefaultIOAccounting=yes"
+}

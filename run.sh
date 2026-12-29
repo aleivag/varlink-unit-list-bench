@@ -15,7 +15,7 @@ mkdir -p "$RESULTS"
 jq -n \
         --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
         --arg systemd "$SYSTEMD_GIT @ $(git -C "$SRC" rev-parse HEAD)" \
-        --arg patches "$(cd "$ROOT/patches" && echo *.patch)" \
+        --arg patches "$(cd "$PATCHES" && echo *.patch)" \
         --arg buildtype "$BUILDTYPE${MESON_EXTRA_ARGS:+ $MESON_EXTRA_ARGS}" \
         --arg kernel "$(uname -r)" \
         --arg cpu "$(lscpu | sed -n 's/^Model name: *//p' | head -1)" \

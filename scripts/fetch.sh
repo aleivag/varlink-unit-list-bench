@@ -12,7 +12,7 @@ if [[ ! -d $SRC/.git ]]; then
 fi
 
 if [[ $(git -C "$SRC" rev-parse -q --verify HEAD 2>/dev/null) == "$SYSTEMD_REF" ]] &&
-   git -C "$SRC" apply --reverse --check "$ROOT"/patches/*.patch 2>/dev/null; then
+   git -C "$SRC" apply --reverse --check "$PATCHES"/*.patch 2>/dev/null; then
         echo "systemd $SYSTEMD_REF already checked out and patched"
         exit 0
 fi
@@ -21,6 +21,6 @@ git -C "$SRC" remote set-url origin "$SYSTEMD_GIT"
 git -C "$SRC" fetch -q --depth=1 origin "$SYSTEMD_REF"
 git -C "$SRC" checkout -q --force --detach FETCH_HEAD
 git -C "$SRC" clean -q -fdx
-git -C "$SRC" apply "$ROOT"/patches/*.patch
+git -C "$SRC" apply "$PATCHES"/*.patch
 
-echo "systemd $(git -C "$SRC" rev-parse HEAD) + $(cd "$ROOT/patches" && echo *.patch)"
+echo "systemd $(git -C "$SRC" rev-parse HEAD) + $(cd "$PATCHES" && echo *.patch)"

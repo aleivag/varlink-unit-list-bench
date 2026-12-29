@@ -18,6 +18,9 @@ UNITS=${UNITS:-1000}
 # Paired measurements per field; the median of the differences is reported.
 ROUNDS=${ROUNDS:-31}
 
+# Patches applied on top of SYSTEMD_REF. patches/main/ holds the set for upstream main.
+PATCHES=${PATCHES:-$ROOT/patches}
+
 WORK=${WORK:-$ROOT/work}
 SRC=$WORK/systemd
 BUILD=$WORK/build

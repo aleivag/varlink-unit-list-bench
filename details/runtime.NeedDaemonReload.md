@@ -4,10 +4,13 @@
 
 | | |
 |---|---:|
-| µs/unit | 260.2 |
+| µs/unit | 260.2 at the baseline, 33.5 on upstream main |
 | units with it | 1000 of 1000 |
 | unit search path directories | 17 |
-| syscalls per unit | ~770 |
+| syscalls per unit | ~770 at the baseline |
+
+ndr-1 below was merged as [systemd#45554](https://github.com/systemd/systemd/pull/45554)
+and ships in systemd v264. The rest of this page describes the baseline.
 
 ## What it shows
 
@@ -91,6 +94,13 @@ rounds):
 
 [`ndr-1-access-before-chase.patch`](../patches/proposals/ndr-1-access-before-chase.patch),
 7 lines in `unit_file_add_dir()` (`src/shared/dropin.c`).
+
+Merged as [systemd#45554](https://github.com/systemd/systemd/pull/45554), in a
+form reworked during review: the check moved to `unit_file_add_dir_if_exists()`
+and runs only when there is no path cache to consult, and it uses
+`chase_and_access()`, which is the same single `faccessat()` without a root and
+also makes `systemctl --root` faster. The run on upstream main
+([`data/main/`](../data/main)) measures this field at 33.5 µs/unit.
 
 The candidate paths are plain absolute paths (`original_root` is `NULL`), so
 `chase()` gains nothing over the kernel's own path walk when the directory

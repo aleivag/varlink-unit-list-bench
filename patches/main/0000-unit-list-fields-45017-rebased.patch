@@ -1,0 +1,905 @@
+From 853f0f1586c0c39eca697477404e93d9bd3fa1c8 Mon Sep 17 00:00:00 2001
+From: Alvaro Leiva Geisse <aleivag@gmail.com>
+Date: Tue, 24 Nov 2026 07:48:37 -0800
+Subject: [PATCH 1/2] sd-json: add json_buildo_filtered()
+
+Like sd_json_buildo(), but only builds the fields of the object whose
+names are in a list, leaving out the others (and not calling their
+callbacks) via the existing suppression mechanism. Callers can keep
+using the regular pair macros and decide what to build in one place,
+rather than wrapping each field in a condition.
+---
+ src/libsystemd/sd-json/json-util.h |  6 +++
+ src/libsystemd/sd-json/sd-json.c   | 47 ++++++++++++++++++-
+ src/libsystemd/sd-json/test-json.c | 73 ++++++++++++++++++++++++++++++
+ 3 files changed, 125 insertions(+), 1 deletion(-)
+
+diff --git a/src/libsystemd/sd-json/json-util.h b/src/libsystemd/sd-json/json-util.h
+index 97a5972873..ccfa019c82 100644
+--- a/src/libsystemd/sd-json/json-util.h
++++ b/src/libsystemd/sd-json/json-util.h
+@@ -298,6 +298,12 @@ enum {
+ #define JSON_BUILD_PAIR_CONDITION_STRV(condition, name, value) \
+         SD_JSON_BUILD_PAIR_CONDITION(condition, name, SD_JSON_BUILD_STRV(value))
+ 
++/* Like sd_json_build()/sd_json_buildo(), but the pairs of the top-level object whose name isn't in filter are
++ * left out, without calling their callbacks, unless filter is NULL. */
++int json_build_filtered(sd_json_variant **ret, char * const *filter, ...);
++#define json_buildo_filtered(ret, filter, ...)                          \
++        json_build_filtered((ret), (filter), SD_JSON_BUILD_OBJECT(__VA_ARGS__))
++
+ int json_variant_new_pidref(sd_json_variant **ret, PidRef *pidref);
+ int json_variant_new_devnum(sd_json_variant **ret, dev_t devnum);
+ int json_variant_new_fd_info(sd_json_variant **ret, int fd);
+diff --git a/src/libsystemd/sd-json/sd-json.c b/src/libsystemd/sd-json/sd-json.c
+index 10e9c6d1d0..8afc923e99 100644
+--- a/src/libsystemd/sd-json/sd-json.c
++++ b/src/libsystemd/sd-json/sd-json.c
+@@ -3642,7 +3642,17 @@ char *json_dashify(char *p) {
+         return p;
+ }
+ 
+-_public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
++static void json_build_filter_pair(JsonStack *current, size_t n_stack, char * const *filter, const char *name) {
++        assert(current);
++
++        /* Suppresses this pair (its name and value) if it's a field of the top-level object that isn't
++         * in filter, if there is one. */
++
++        if (filter && n_stack == 2 && current->n_suppress == 0 && !strv_contains(filter, name))
++                current->n_suppress = 2;
++}
++
++static int json_buildv_filtered(sd_json_variant **ret, char * const *filter, va_list ap) {
+         JsonStack *stack = NULL;
+         size_t n_stack = 1;
+         const char *name = NULL;
+@@ -4532,6 +4542,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         name = va_arg(ap, const char *);
++                        json_build_filter_pair(current, n_stack, filter, name);
+ 
+                         if (current->n_suppress == 0) {
+                                 r = sd_json_variant_new_string(&add, name);
+@@ -4555,6 +4566,8 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+ 
+                         b = va_arg(ap, int);
+                         name = va_arg(ap, const char *);
++                        if (b) /* otherwise it's suppressed below anyway */
++                                json_build_filter_pair(current, n_stack, filter, name);
+ 
+                         if (b && current->n_suppress == 0) {
+                                 r = sd_json_variant_new_string(&add, name);
+@@ -4583,6 +4596,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         n = va_arg(ap, const char*);
++                        json_build_filter_pair(current, n_stack, filter, n);
+                         i = va_arg(ap, int64_t);
+ 
+                         if (command == _JSON_BUILD_PAIR_INTEGER_NON_ZERO)
+@@ -4619,6 +4633,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         n = va_arg(ap, const char *);
++                        json_build_filter_pair(current, n_stack, filter, n);
+                         u = va_arg(ap, uint64_t);
+                         eq = command == _JSON_BUILD_PAIR_UNSIGNED_NON_ZERO ? 0 : va_arg(ap, uint64_t);
+ 
+@@ -4649,6 +4664,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         n = va_arg(ap, const char *);
++                        json_build_filter_pair(current, n_stack, filter, n);
+                         u = va_arg(ap, usec_t);
+ 
+                         if (u != USEC_INFINITY &&
+@@ -4679,6 +4695,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         n = va_arg(ap, const char *);
++                        json_build_filter_pair(current, n_stack, filter, n);
+                         s = va_arg(ap, const char *);
+ 
+                         if (!isempty(s) && current->n_suppress == 0) {
+@@ -4717,6 +4734,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         n = va_arg(ap, const char *);
++                        json_build_filter_pair(current, n_stack, filter, n);
+                         l = va_arg(ap, char **);
+ 
+                         if (!strv_isempty(l) && current->n_suppress == 0) {
+@@ -4753,6 +4771,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         n = va_arg(ap, const char *);
++                        json_build_filter_pair(current, n_stack, filter, n);
+                         v = va_arg(ap, sd_json_variant *);
+ 
+                         if (v && !sd_json_variant_is_null(v) && current->n_suppress == 0) {
+@@ -4779,6 +4798,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         n = va_arg(ap, const char *);
++                        json_build_filter_pair(current, n_stack, filter, n);
+                         v = va_arg(ap, sd_json_variant *);
+ 
+                         if (v && !sd_json_variant_is_blank_object(v) && current->n_suppress == 0) {
+@@ -4806,6 +4826,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         n = va_arg(ap, const char *);
++                        json_build_filter_pair(current, n_stack, filter, n);
+                         array = va_arg(ap, const void*);
+                         sz = va_arg(ap, size_t);
+ 
+@@ -4838,6 +4859,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         n = va_arg(ap, const char *);
++                        json_build_filter_pair(current, n_stack, filter, n);
+                         f = va_arg(ap, int);
+                         a = va_arg(ap, const union in_addr_union *);
+ 
+@@ -4900,6 +4922,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         n = va_arg(ap, const char *);
++                        json_build_filter_pair(current, n_stack, filter, n);
+                         a = va_arg(ap, const struct ether_addr *);
+ 
+                         if (a && !ether_addr_is_null(a) && current->n_suppress == 0) {
+@@ -4928,6 +4951,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         n = va_arg(ap, const char *);
++                        json_build_filter_pair(current, n_stack, filter, n);
+                         a = va_arg(ap, const struct hw_addr_data *);
+ 
+                         if (a && !hw_addr_is_null(a) && current->n_suppress == 0) {
+@@ -4956,6 +4980,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         n = va_arg(ap, const char*);
++                        json_build_filter_pair(current, n_stack, filter, n);
+                         ts = va_arg(ap, const dual_timestamp*);
+ 
+                         if (ts && dual_timestamp_is_set(ts) && current->n_suppress == 0) {
+@@ -4986,6 +5011,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         n = va_arg(ap, const char*);
++                        json_build_filter_pair(current, n_stack, filter, n);
+                         rl = va_arg(ap, const RateLimit*);
+ 
+                         if (rl && ratelimit_configured(rl) && current->n_suppress == 0) {
+@@ -5016,6 +5042,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         n = va_arg(ap, const char*);
++                        json_build_filter_pair(current, n_stack, filter, n);
+                         p = va_arg(ap, PidRef*);
+ 
+                         if (pidref_is_set(p) && current->n_suppress == 0) {
+@@ -5045,6 +5072,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         n = va_arg(ap, const char*);
++                        json_build_filter_pair(current, n_stack, filter, n);
+                         cb = va_arg(ap, sd_json_build_callback_t);
+                         userdata = va_arg(ap, void*);
+ 
+@@ -5082,6 +5110,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         n = va_arg(ap, const char*);
++                        json_build_filter_pair(current, n_stack, filter, n);
+                         p = va_arg(ap, const void *);
+                         sz = va_arg(ap, size_t);
+ 
+@@ -5114,6 +5143,7 @@ _public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
+                         }
+ 
+                         n = va_arg(ap, const char*);
++                        json_build_filter_pair(current, n_stack, filter, n);
+                         tristate = va_arg(ap, int);
+ 
+                         if (tristate >= 0 && current->n_suppress == 0) {
+@@ -5172,6 +5202,21 @@ finish:
+         return r;
+ }
+ 
++_public_ int sd_json_buildv(sd_json_variant **ret, va_list ap) {
++        return json_buildv_filtered(ret, /* filter= */ NULL, ap);
++}
++
++int json_build_filtered(sd_json_variant **ret, char * const *filter, ...) {
++        va_list ap;
++        int r;
++
++        va_start(ap, filter);
++        r = json_buildv_filtered(ret, filter, ap);
++        va_end(ap);
++
++        return r;
++}
++
+ _public_ int sd_json_build(sd_json_variant **ret, ...) {
+         va_list ap;
+         int r;
+diff --git a/src/libsystemd/sd-json/test-json.c b/src/libsystemd/sd-json/test-json.c
+index 96fa4a6c19..d914757827 100644
+--- a/src/libsystemd/sd-json/test-json.c
++++ b/src/libsystemd/sd-json/test-json.c
+@@ -29,6 +29,8 @@
+ #include "stat-util.h"
+ #include "string-table.h"
+ #include "string-util.h"
++#include "strv.h"
++#include "time-util.h"
+ #include "tests.h"
+ #include "tmpfile-util.h"
+ 
+@@ -494,6 +496,77 @@ TEST(json_buildo) {
+         ASSERT_TRUE(sd_json_variant_equal(a, b));
+ }
+ 
++static int build_filtered_fail(sd_json_variant **ret, const char *name, void *userdata) {
++        return -EBADMSG; /* never called for a pair that's filtered out */
++}
++
++static dual_timestamp build_filtered_timestamp = { .realtime = 1000, .monotonic = 2000 };
++
++static int build_filtered_build(sd_json_variant **ret, const char *name, void *userdata) {
++        return json_buildo_filtered(
++                        ret,
++                        userdata,
++                        SD_JSON_BUILD_PAIR_STRING("a", "x"),
++                        SD_JSON_BUILD_PAIR_INTEGER("b", 4711),
++                        SD_JSON_BUILD_PAIR_CONDITION(true, "c", SD_JSON_BUILD_STRING("y")),
++                        SD_JSON_BUILD_PAIR_CONDITION(false, "d", SD_JSON_BUILD_STRING("z")),
++                        JSON_BUILD_PAIR_STRING_NON_EMPTY("e", "w"),
++                        JSON_BUILD_PAIR_CALLBACK_NON_NULL("f", build_filtered_fail, NULL),
++                        SD_JSON_BUILD_PAIR("g", SD_JSON_BUILD_OBJECT(SD_JSON_BUILD_PAIR_STRING("a", "v"))),
++                        SD_JSON_BUILD_PAIR_BOOLEAN("h", true),
++                        JSON_BUILD_PAIR_UNSIGNED_NON_ZERO("i", 7),
++                        JSON_BUILD_PAIR_STRV_NON_EMPTY("j", STRV_MAKE("p", "q")),
++                        JSON_BUILD_PAIR_DUAL_TIMESTAMP_NON_NULL("k", &build_filtered_timestamp),
++                        JSON_BUILD_PAIR_TRISTATE_NON_NULL("l", true));
++}
++
++TEST(json_buildo_filtered) {
++        _cleanup_(sd_json_variant_unrefp) sd_json_variant *v = NULL, *w = NULL;
++
++        /* Only the top-level pairs named in the filter, in any order, are built; nested objects aren't
++         * filtered. */
++        ASSERT_OK(build_filtered_build(&v, /* name= */ NULL, STRV_MAKE("h", "c", "d", "g", "nonexistent")));
++        ASSERT_OK(sd_json_buildo(&w,
++                                 SD_JSON_BUILD_PAIR_STRING("c", "y"),
++                                 SD_JSON_BUILD_PAIR("g", SD_JSON_BUILD_OBJECT(SD_JSON_BUILD_PAIR_STRING("a", "v"))),
++                                 SD_JSON_BUILD_PAIR_BOOLEAN("h", true)));
++        ASSERT_TRUE(sd_json_variant_equal(v, w));
++        v = sd_json_variant_unref(v);
++        w = sd_json_variant_unref(w);
++
++        ASSERT_OK(build_filtered_build(&v, /* name= */ NULL, STRV_MAKE("a", "b", "e")));
++        ASSERT_OK(sd_json_buildo(&w,
++                                 SD_JSON_BUILD_PAIR_STRING("a", "x"),
++                                 SD_JSON_BUILD_PAIR_INTEGER("b", 4711),
++                                 SD_JSON_BUILD_PAIR_STRING("e", "w")));
++        ASSERT_TRUE(sd_json_variant_equal(v, w));
++        v = sd_json_variant_unref(v);
++        w = sd_json_variant_unref(w);
++
++        ASSERT_OK(build_filtered_build(&v, /* name= */ NULL, STRV_MAKE("i", "k")));
++        ASSERT_OK(sd_json_buildo(&w,
++                                 JSON_BUILD_PAIR_UNSIGNED_NON_ZERO("i", 7),
++                                 JSON_BUILD_PAIR_DUAL_TIMESTAMP_NON_NULL("k", &build_filtered_timestamp)));
++        ASSERT_TRUE(sd_json_variant_equal(v, w));
++        v = sd_json_variant_unref(v);
++        w = sd_json_variant_unref(w);
++
++        ASSERT_OK(build_filtered_build(&v, /* name= */ NULL, STRV_MAKE("j", "l")));
++        ASSERT_OK(sd_json_buildo(&w,
++                                 JSON_BUILD_PAIR_STRV_NON_EMPTY("j", STRV_MAKE("p", "q")),
++                                 JSON_BUILD_PAIR_TRISTATE_NON_NULL("l", true)));
++        ASSERT_TRUE(sd_json_variant_equal(v, w));
++        v = sd_json_variant_unref(v);
++
++        /* An empty filter leaves out everything */
++        ASSERT_OK(build_filtered_build(&v, /* name= */ NULL, STRV_EMPTY));
++        ASSERT_TRUE(sd_json_variant_is_blank_object(v));
++        v = sd_json_variant_unref(v);
++
++        /* No filter means everything, including the callback */
++        ASSERT_ERROR(build_filtered_build(&v, /* name= */ NULL, /* userdata= */ NULL), EBADMSG);
++}
++
+ TEST(json_parse_file_empty) {
+         _cleanup_fclose_ FILE *f = NULL;
+         _cleanup_(sd_json_variant_unrefp) sd_json_variant *v = NULL;
+-- 
+2.53.1-Meta
+
+
+From bfb41f31118f77074c06186335a1afd111c110f3 Mon Sep 17 00:00:00 2001
+From: Alvaro Leiva Geisse <aleivag@gmail.com>
+Date: Tue, 24 Nov 2026 07:55:46 -0800
+Subject: [PATCH 2/2] core: add 'fields' to io.systemd.Unit.List() to return
+ only some fields
+
+Every List() reply carries the unit's whole context and runtime, so a
+client that only wants, say, each unit's ActiveState makes PID 1 build and
+serialize everything, including the expensive bits: NeedDaemonReload
+looks for drop-ins on disk, CGroup reads the cgroup's attributes.
+
+Add an optional 'fields' parameter: a list of "context" or "runtime", or
+one of their fields, e.g. "runtime.ActiveState" or "context.ID". Only
+those are returned, and only those are built; without it (or with an
+empty list) the reply is unchanged. Paths are checked against the
+interface definition, and can't go below a field of context or runtime
+(e.g. runtime.CGroup.ID), since what's returned of that field would be
+missing its other fields, including required ones. Anything else, or
+more than 256 paths, is an InvalidParameter on 'fields'. A field the
+unit doesn't have (another unit type's, or null) is left out.
+
+The context and runtime builders use json_buildo_filtered() with the
+fields asked for, and the four values that were computed eagerly
+(UnitFilePreset, UnitFileState, CanLiveMount and NeedDaemonReload)
+become callbacks, so fields that aren't asked for are neither built nor
+computed. context and runtime become nullable in List()'s reply, since
+they're only both set without 'fields', and so do the members of
+UnitContext and UnitRuntime that are otherwise always set.
+
+Listing all units' LoadState and ActiveState this way takes the manager
+about 1ms of CPU time for ~200 units, against ~47ms for everything and
+~1.5ms for D-Bus' ListUnits().
+---
+ src/core/varlink-unit.c                       | 230 ++++++++++++++++--
+ src/shared/varlink-io.systemd.Unit.c          |  42 ++--
+ .../TEST-74-AUX-UTILS.varlinkctl-unit.sh      |  73 ++++++
+ 3 files changed, 302 insertions(+), 43 deletions(-)
+
+diff --git a/src/core/varlink-unit.c b/src/core/varlink-unit.c
+index 7b4ff88e0a..4dc2e8f38b 100644
+--- a/src/core/varlink-unit.c
++++ b/src/core/varlink-unit.c
+@@ -32,6 +32,8 @@
+ #include "varlink-cgroup.h"
+ #include "varlink-common.h"
+ #include "varlink-execute.h"
++#include "varlink-idl-util.h"
++#include "varlink-io.systemd.Unit.h"
+ #include "varlink-job.h"
+ #include "varlink-kill.h"
+ #include "varlink-mount.h"
+@@ -126,8 +128,39 @@ static int unit_conditions_build_json(sd_json_variant **ret, const char *name, v
+         return 0;
+ }
+ 
+-static int unit_context_build_json(sd_json_variant **ret, const char *name, void *userdata) {
++#define LIST_UNITS_FIELDS_MAX 256U
++
++/* List()'s 'fields', split up: whether context and runtime are returned, and which of their fields (NULL
++ * meaning all of them). */
++typedef struct UnitFields {
++        bool context, runtime;
++        char **context_fields, **runtime_fields;
++} UnitFields;
++
++static void unit_fields_done(UnitFields *f) {
++        assert(f);
++
++        f->context_fields = strv_free(f->context_fields);
++        f->runtime_fields = strv_free(f->runtime_fields);
++}
++
++static int unit_file_preset_build_json(sd_json_variant **ret, const char *name, void *userdata) {
+         Unit *u = ASSERT_PTR(userdata);
++        const char *s;
++
++        assert(ret);
++
++        s = preset_action_past_tense_to_string(unit_get_unit_file_preset(u));
++        if (isempty(s)) {
++                *ret = NULL;
++                return 0;
++        }
++
++        return sd_json_variant_new_string(ret, s);
++}
++
++static int unit_context_build_json_full(sd_json_variant **ret, Unit *u, char * const *filter) {
++        assert(u);
+ 
+         /* The main principle behind context/runtime split is the following:
+          * If it make sense to place a property into a config/unit file it belongs to Context.
+@@ -145,8 +178,9 @@ static int unit_context_build_json(sd_json_variant **ret, const char *name, void
+                 [UNIT_TIMER]     = timer_context_build_json,
+         };
+ 
+-        return sd_json_buildo(
++        return json_buildo_filtered(
+                         ASSERT_PTR(ret),
++                        filter,
+                         SD_JSON_BUILD_PAIR_STRING("Type", unit_type_to_string(u->type)),
+                         SD_JSON_BUILD_PAIR_STRING("ID", u->id),
+                         SD_JSON_BUILD_PAIR_CONDITION(!set_isempty(u->aliases), "Names", JSON_BUILD_STRING_SET(u->aliases)),
+@@ -217,7 +251,7 @@ static int unit_context_build_json(sd_json_variant **ret, const char *name, void
+                         JSON_BUILD_PAIR_STRING_NON_EMPTY("FragmentPath", u->fragment_path),
+                         JSON_BUILD_PAIR_STRING_NON_EMPTY("SourcePath", u->source_path),
+                         JSON_BUILD_PAIR_STRV_NON_EMPTY("DropInPaths", u->dropin_paths),
+-                        JSON_BUILD_PAIR_STRING_NON_EMPTY("UnitFilePreset", preset_action_past_tense_to_string(unit_get_unit_file_preset(u))),
++                        JSON_BUILD_PAIR_CALLBACK_NON_NULL("UnitFilePreset", unit_file_preset_build_json, u),
+                         SD_JSON_BUILD_PAIR_BOOLEAN("Transient", u->transient),
+                         SD_JSON_BUILD_PAIR_BOOLEAN("Perpetual", u->perpetual),
+                         SD_JSON_BUILD_PAIR_BOOLEAN("DebugInvocation", u->debug_invocation),
+@@ -228,6 +262,10 @@ static int unit_context_build_json(sd_json_variant **ret, const char *name, void
+                         JSON_BUILD_PAIR_CALLBACK_NON_NULL(unit_type_to_capitalized_string(u->type), unit_type_callbacks[u->type], u));
+ }
+ 
++static int unit_context_build_json(sd_json_variant **ret, const char *name, void *userdata) {
++        return unit_context_build_json_full(ret, ASSERT_PTR(userdata), /* filter= */ NULL);
++}
++
+ static int can_clean_build_json(sd_json_variant **ret, const char *name, void *userdata) {
+         _cleanup_(sd_json_variant_unrefp) sd_json_variant *v = NULL;
+         Unit *u = ASSERT_PTR(userdata);
+@@ -301,8 +339,41 @@ static int activation_details_build_json(sd_json_variant **ret, const char *name
+         return 0;
+ }
+ 
+-static int unit_runtime_build_json(sd_json_variant **ret, const char *name, void *userdata) {
++static int unit_file_state_build_json(sd_json_variant **ret, const char *name, void *userdata) {
++        Unit *u = ASSERT_PTR(userdata);
++        const char *s;
++
++        assert(ret);
++
++        s = unit_file_state_to_string(unit_get_unit_file_state(u));
++        if (isempty(s)) {
++                *ret = NULL;
++                return 0;
++        }
++
++        return sd_json_variant_new_string(ret, s);
++}
++
++static int can_live_mount_build_json(sd_json_variant **ret, const char *name, void *userdata) {
++        Unit *u = ASSERT_PTR(userdata);
++
++        assert(ret);
++
++        return sd_json_variant_new_boolean(ret, unit_can_live_mount(u, /* reterr_error= */ NULL) >= 0);
++}
++
++static int need_daemon_reload_build_json(sd_json_variant **ret, const char *name, void *userdata) {
+         Unit *u = ASSERT_PTR(userdata);
++
++        assert(ret);
++
++        /* Looks for drop-ins on disk */
++        return sd_json_variant_new_boolean(ret, unit_need_daemon_reload(u));
++}
++
++static int unit_runtime_build_json_full(sd_json_variant **ret, Unit *u, char * const *filter) {
++        assert(u);
++
+         Unit *f = unit_following(u);
+ 
+         /* TODO missing callbacks */
+@@ -317,14 +388,15 @@ static int unit_runtime_build_json(sd_json_variant **ret, const char *name, void
+                 [UNIT_TIMER]     = timer_runtime_build_json,
+         };
+ 
+-        return sd_json_buildo(
++        return json_buildo_filtered(
+                         ASSERT_PTR(ret),
++                        filter,
+                         JSON_BUILD_PAIR_STRING_NON_EMPTY("Following", f ? f->id : NULL),
+                         SD_JSON_BUILD_PAIR_STRING("LoadState", unit_load_state_to_string(u->load_state)),
+                         SD_JSON_BUILD_PAIR_STRING("ActiveState", unit_active_state_to_string(unit_active_state(u))),
+                         SD_JSON_BUILD_PAIR_STRING("FreezerState", freezer_state_to_string(u->freezer_state)),
+                         SD_JSON_BUILD_PAIR_STRING("SubState", unit_sub_state_to_string(u)),
+-                        JSON_BUILD_PAIR_STRING_NON_EMPTY("UnitFileState", unit_file_state_to_string(unit_get_unit_file_state(u))),
++                        JSON_BUILD_PAIR_CALLBACK_NON_NULL("UnitFileState", unit_file_state_build_json, u),
+                         JSON_BUILD_PAIR_DUAL_TIMESTAMP_NON_NULL("StateChangeTimestamp", &u->state_change_timestamp),
+                         JSON_BUILD_PAIR_DUAL_TIMESTAMP_NON_NULL("ActiveEnterTimestamp", &u->active_enter_timestamp),
+                         JSON_BUILD_PAIR_DUAL_TIMESTAMP_NON_NULL("ActiveExitTimestamp", &u->active_exit_timestamp),
+@@ -336,9 +408,9 @@ static int unit_runtime_build_json(sd_json_variant **ret, const char *name, void
+                         SD_JSON_BUILD_PAIR_BOOLEAN("CanIsolate", unit_can_isolate_refuse_manual(u)),
+                         JSON_BUILD_PAIR_CALLBACK_NON_NULL("CanClean", can_clean_build_json, u),
+                         SD_JSON_BUILD_PAIR_BOOLEAN("CanFreeze", unit_can_freeze(u)),
+-                        SD_JSON_BUILD_PAIR_BOOLEAN("CanLiveMount", unit_can_live_mount(u, /* reterr_error= */ NULL) >= 0),
++                        JSON_BUILD_PAIR_CALLBACK_NON_NULL("CanLiveMount", can_live_mount_build_json, u),
+                         JSON_BUILD_PAIR_UNSIGNED_NON_ZERO("JobId", u->job ? u->job->id : 0),
+-                        SD_JSON_BUILD_PAIR_BOOLEAN("NeedDaemonReload", unit_need_daemon_reload(u)),
++                        JSON_BUILD_PAIR_CALLBACK_NON_NULL("NeedDaemonReload", need_daemon_reload_build_json, u),
+                         SD_JSON_BUILD_PAIR_BOOLEAN("ConditionResult", u->condition_result),
+                         SD_JSON_BUILD_PAIR_BOOLEAN("AssertResult", u->assert_result),
+                         JSON_BUILD_PAIR_DUAL_TIMESTAMP_NON_NULL("ConditionTimestamp", &u->condition_timestamp),
+@@ -350,16 +422,109 @@ static int unit_runtime_build_json(sd_json_variant **ret, const char *name, void
+                         JSON_BUILD_PAIR_CALLBACK_NON_NULL(unit_type_to_capitalized_string(u->type), unit_type_callbacks[u->type], u));
+ }
+ 
+-static int list_unit_one(sd_varlink *link, Unit *unit) {
++static int unit_runtime_build_json(sd_json_variant **ret, const char *name, void *userdata) {
++        return unit_runtime_build_json_full(ret, ASSERT_PTR(userdata), /* filter= */ NULL);
++}
++
++static int unit_fields_parse(char * const *fields, UnitFields *ret) {
++        _cleanup_(unit_fields_done) UnitFields f = {};
++        bool all_context = false, all_runtime = false;
++        const sd_varlink_symbol *context_type, *runtime_type;
++        int r;
++
++        assert(ret);
++
++        /* Checks that each of List()'s 'fields' is "context" or "runtime", or one of their fields, using
++         * the interface definition. Not anything below that: those would be returned without the other
++         * fields of their type, including required ones. Returns -EINVAL if one isn't, or if there are too
++         * many. */
++
++        if (strv_isempty(fields)) {
++                *ret = (UnitFields) { .context = true, .runtime = true };
++                return 0;
++        }
++
++        if (strv_length(fields) > LIST_UNITS_FIELDS_MAX)
++                return -EINVAL;
++
++        context_type = varlink_idl_find_symbol(&vl_interface_io_systemd_Unit, SD_VARLINK_STRUCT_TYPE, "UnitContext");
++        runtime_type = varlink_idl_find_symbol(&vl_interface_io_systemd_Unit, SD_VARLINK_STRUCT_TYPE, "UnitRuntime");
++        assert(context_type);
++        assert(runtime_type);
++
++        STRV_FOREACH(i, fields) {
++                const sd_varlink_symbol *type;
++                bool *want, *all;
++                char ***names;
++                const char *name;
++
++                if ((name = startswith(*i, "context"))) {
++                        type = context_type;
++                        want = &f.context;
++                        all = &all_context;
++                        names = &f.context_fields;
++                } else if ((name = startswith(*i, "runtime"))) {
++                        type = runtime_type;
++                        want = &f.runtime;
++                        all = &all_runtime;
++                        names = &f.runtime_fields;
++                } else
++                        return -EINVAL;
++
++                if (isempty(name)) {
++                        *want = *all = true;
++                        continue;
++                }
++
++                name = startswith(name, ".");
++                if (!name || !varlink_idl_find_field(type, name)) /* also refuses "" and dots */
++                        return -EINVAL;
++
++                *want = true;
++                if (!strv_contains(*names, name)) {
++                        r = strv_extend(names, name);
++                        if (r < 0)
++                                return r;
++                }
++        }
++
++        if (all_context)
++                f.context_fields = strv_free(f.context_fields);
++        if (all_runtime)
++                f.runtime_fields = strv_free(f.runtime_fields);
++
++        *ret = TAKE_STRUCT(f);
++        return 0;
++}
++
++static int list_unit_one(sd_varlink *link, Unit *unit, const UnitFields *fields) {
++        _cleanup_(sd_json_variant_unrefp) sd_json_variant *context = NULL, *runtime = NULL;
++        int r;
++
+         assert(link);
+         assert(unit);
++        assert(fields);
++
++        if (fields->context) {
++                r = unit_context_build_json_full(&context, unit, fields->context_fields);
++                if (r < 0)
++                        return r;
++        }
++
++        if (fields->runtime) {
++                r = unit_runtime_build_json_full(&runtime, unit, fields->runtime_fields);
++                if (r < 0)
++                        return r;
++        }
+ 
+-        return sd_varlink_replybo(link,
+-                        SD_JSON_BUILD_PAIR_CALLBACK("context", unit_context_build_json, unit),
+-                        SD_JSON_BUILD_PAIR_CALLBACK("runtime", unit_runtime_build_json, unit));
++        /* Leave out context or runtime if none of the fields asked for in it are set. */
++        return sd_varlink_replybo(
++                        link,
++                        JSON_BUILD_PAIR_VARIANT_NON_EMPTY("context", context),
++                        JSON_BUILD_PAIR_VARIANT_NON_EMPTY("runtime", runtime));
+ }
+ 
+-static int list_unit_one_with_selinux_access_check(sd_varlink *link, Unit *unit) {
++static int list_unit_one_with_selinux_access_check(sd_varlink *link, Unit *unit, const UnitFields *fields) {
+         int r;
+ 
+         assert(link);
+@@ -371,7 +536,7 @@ static int list_unit_one_with_selinux_access_check(sd_varlink *link, Unit *unit)
+                  * it means that SELinux enforce is on. It also does all the logging(). */
+                 return sd_varlink_error(link, SD_VARLINK_ERROR_PERMISSION_DENIED, /* parameters= */ NULL);
+ 
+-        return list_unit_one(link, unit);
++        return list_unit_one(link, unit, fields);
+ }
+ 
+ static int lookup_unit_by_pidref(sd_varlink *link, Manager *manager, PidRef *pidref, Unit **ret_unit) {
+@@ -445,6 +610,17 @@ static void unit_lookup_parameters_done(UnitLookupParameters *p) {
+         pidref_done(&p->pidref);
+ }
+ 
++typedef struct ListUnitsParameters {
++        UnitLookupParameters lookup;
++        char **fields;
++} ListUnitsParameters;
++
++static void list_units_parameters_done(ListUnitsParameters *p) {
++        assert(p);
++        unit_lookup_parameters_done(&p->lookup);
++        strv_free(p->fields);
++}
++
+ static int varlink_error_conflict_lookup_parameters(sd_varlink *v, const UnitLookupParameters *p) {
+         log_debug("Unit lookup by parameters name='%s' pid='"PID_FMT"' cgroup='%s' invocationID='%s' resulted in multiple different units.",
+                   strnull(p->name),
+@@ -521,19 +697,21 @@ static int lookup_unit_by_parameters(
+ 
+ int vl_method_list_units(sd_varlink *link, sd_json_variant *parameters, sd_varlink_method_flags_t flags, void *userdata) {
+         static const sd_json_dispatch_field dispatch_table[] = {
+-                { "name",         SD_JSON_VARIANT_STRING,        json_dispatch_const_unit_name, offsetof(UnitLookupParameters, name),          0 /* allows UNIT_NAME_PLAIN | UNIT_NAME_INSTANCE */ },
+-                { "pid",          _SD_JSON_VARIANT_TYPE_INVALID, json_dispatch_pidref,          offsetof(UnitLookupParameters, pidref),        SD_JSON_RELAX /* allows PID_AUTOMATIC */            },
+-                { "cgroup",       SD_JSON_VARIANT_STRING,        json_dispatch_const_path,      offsetof(UnitLookupParameters, cgroup),        SD_JSON_STRICT /* require normalized path */        },
+-                { "invocationID", SD_JSON_VARIANT_STRING,        sd_json_dispatch_id128,        offsetof(UnitLookupParameters, invocation_id), 0                                                   },
++                { "name",         SD_JSON_VARIANT_STRING,        json_dispatch_const_unit_name, offsetof(ListUnitsParameters, lookup.name),          0 /* allows UNIT_NAME_PLAIN | UNIT_NAME_INSTANCE */ },
++                { "pid",          _SD_JSON_VARIANT_TYPE_INVALID, json_dispatch_pidref,          offsetof(ListUnitsParameters, lookup.pidref),        SD_JSON_RELAX /* allows PID_AUTOMATIC */            },
++                { "cgroup",       SD_JSON_VARIANT_STRING,        json_dispatch_const_path,      offsetof(ListUnitsParameters, lookup.cgroup),        SD_JSON_STRICT /* require normalized path */        },
++                { "invocationID", SD_JSON_VARIANT_STRING,        sd_json_dispatch_id128,        offsetof(ListUnitsParameters, lookup.invocation_id), 0                                                   },
++                { "fields",       SD_JSON_VARIANT_ARRAY,         sd_json_dispatch_strv,         offsetof(ListUnitsParameters, fields),               SD_JSON_NULLABLE                                    },
+                 {}
+         };
+ 
+         Manager *manager = ASSERT_PTR(userdata);
+         _cleanup_(mac_selinux_access_check_context_done) MacSelinuxAccessCheckContext selinux_context = {};
+         bool selinux_context_initialized;
+-        _cleanup_(unit_lookup_parameters_done) UnitLookupParameters p = {
+-                .pidref = PIDREF_NULL,
++        _cleanup_(list_units_parameters_done) ListUnitsParameters p = {
++                .lookup.pidref = PIDREF_NULL,
+         };
++        _cleanup_(unit_fields_done) UnitFields fields = {};
+         Unit *unit;
+         const char *k;
+         int r;
+@@ -545,11 +723,17 @@ int vl_method_list_units(sd_varlink *link, sd_json_variant *parameters, sd_varli
+         if (r != 0)
+                 return r;
+ 
+-        r = lookup_unit_by_parameters(link, manager, &p, &unit);
++        r = unit_fields_parse(p.fields, &fields);
++        if (r == -EINVAL)
++                return sd_varlink_error_invalid_parameter_name(link, "fields");
++        if (r < 0)
++                return r;
++
++        r = lookup_unit_by_parameters(link, manager, &p.lookup, &unit);
+         if (r < 0)
+                 return r;
+         if (r > 0)
+-                return list_unit_one_with_selinux_access_check(link, unit);
++                return list_unit_one_with_selinux_access_check(link, unit, &fields);
+ 
+         if (!FLAGS_SET(flags, SD_VARLINK_METHOD_MORE))
+                 return sd_varlink_error(link, SD_VARLINK_ERROR_EXPECTED_MORE, /* parameters= */ NULL);
+@@ -577,7 +761,7 @@ int vl_method_list_units(sd_varlink *link, sd_json_variant *parameters, sd_varli
+                                 continue; /* silently skip units the caller is not allowed to see */
+                 }
+ 
+-                r = list_unit_one(link, unit);
++                r = list_unit_one(link, unit, &fields);
+                 if (r < 0)
+                         return r;
+         }
+diff --git a/src/shared/varlink-io.systemd.Unit.c b/src/shared/varlink-io.systemd.Unit.c
+index a80126a56d..8ebae2fe29 100644
+--- a/src/shared/varlink-io.systemd.Unit.c
++++ b/src/shared/varlink-io.systemd.Unit.c
+@@ -1618,7 +1618,7 @@ static SD_VARLINK_DEFINE_STRUCT_TYPE(
+                 SD_VARLINK_FIELD_COMMENT("The unit type"),
+                 SD_VARLINK_DEFINE_FIELD(Type, SD_VARLINK_STRING, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("The unit ID"),
+-                SD_VARLINK_DEFINE_FIELD(ID, SD_VARLINK_STRING, 0),
++                SD_VARLINK_DEFINE_FIELD(ID, SD_VARLINK_STRING, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("The aliases of this unit"),
+                 SD_VARLINK_DEFINE_FIELD(Names, SD_VARLINK_STRING, SD_VARLINK_ARRAY|SD_VARLINK_NULLABLE),
+ 
+@@ -1896,13 +1896,13 @@ static SD_VARLINK_DEFINE_STRUCT_TYPE(
+                 SD_VARLINK_FIELD_COMMENT("If not empty, the field contains the name of another unit that this unit follows in state"),
+                 SD_VARLINK_DEFINE_FIELD(Following, SD_VARLINK_STRING, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("Reflects whether the configuration file of this unit has been loaded"),
+-                SD_VARLINK_DEFINE_FIELD(LoadState, SD_VARLINK_STRING, 0),
++                SD_VARLINK_DEFINE_FIELD(LoadState, SD_VARLINK_STRING, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("Reflects whether the unit is currently active or not"),
+-                SD_VARLINK_DEFINE_FIELD(ActiveState, SD_VARLINK_STRING, 0),
++                SD_VARLINK_DEFINE_FIELD(ActiveState, SD_VARLINK_STRING, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("Reflects whether the unit is currently frozen or not"),
+-                SD_VARLINK_DEFINE_FIELD(FreezerState, SD_VARLINK_STRING, 0),
++                SD_VARLINK_DEFINE_FIELD(FreezerState, SD_VARLINK_STRING, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("Reflect more fine-grained state that is unit-type-specific"),
+-                SD_VARLINK_DEFINE_FIELD(SubState, SD_VARLINK_STRING, 0),
++                SD_VARLINK_DEFINE_FIELD(SubState, SD_VARLINK_STRING, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("Reflects the install state of the unit file"),
+                 SD_VARLINK_DEFINE_FIELD(UnitFileState, SD_VARLINK_STRING, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("Timestamp when the firmware first began execution"),
+@@ -1916,27 +1916,27 @@ static SD_VARLINK_DEFINE_STRUCT_TYPE(
+                 SD_VARLINK_FIELD_COMMENT("Timestamp when the unit exited inactive state"),
+                 SD_VARLINK_DEFINE_FIELD_BY_TYPE(InactiveExitTimestamp, Timestamp, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("Reflects whether the unit can be started or not"),
+-                SD_VARLINK_DEFINE_FIELD(CanStart, SD_VARLINK_BOOL, 0),
++                SD_VARLINK_DEFINE_FIELD(CanStart, SD_VARLINK_BOOL, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("Reflects whether the unit can be stopped or not"),
+-                SD_VARLINK_DEFINE_FIELD(CanStop, SD_VARLINK_BOOL, 0),
++                SD_VARLINK_DEFINE_FIELD(CanStop, SD_VARLINK_BOOL, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("Reflects whether the unit can be reloaded or not"),
+-                SD_VARLINK_DEFINE_FIELD(CanReload, SD_VARLINK_BOOL, 0),
++                SD_VARLINK_DEFINE_FIELD(CanReload, SD_VARLINK_BOOL, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("Reflects whether the unit may be started in isolation mode"),
+-                SD_VARLINK_DEFINE_FIELD(CanIsolate, SD_VARLINK_BOOL, 0),
++                SD_VARLINK_DEFINE_FIELD(CanIsolate, SD_VARLINK_BOOL, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("Returns which unit resources can be cleaned up"),
+                 SD_VARLINK_DEFINE_FIELD(CanClean, SD_VARLINK_STRING, SD_VARLINK_ARRAY|SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("Whether the unit supports the freeze operation"),
+-                SD_VARLINK_DEFINE_FIELD(CanFreeze, SD_VARLINK_BOOL, 0),
++                SD_VARLINK_DEFINE_FIELD(CanFreeze, SD_VARLINK_BOOL, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("Whether the unit supports live mounting"),
+-                SD_VARLINK_DEFINE_FIELD(CanLiveMount, SD_VARLINK_BOOL, 0),
++                SD_VARLINK_DEFINE_FIELD(CanLiveMount, SD_VARLINK_BOOL, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("The job ID of the job currently scheduled or being executed for this unit, if there is any."),
+                 SD_VARLINK_DEFINE_FIELD(JobId, SD_VARLINK_INT, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("Whether the configuration file this unit is loaded from (i.e. FragmentPath or SourcePath) has changed since the configuration was read and hence whether a configuration reload is recommended"),
+-                SD_VARLINK_DEFINE_FIELD(NeedDaemonReload, SD_VARLINK_BOOL, 0),
++                SD_VARLINK_DEFINE_FIELD(NeedDaemonReload, SD_VARLINK_BOOL, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("Condition result of the last time the configured conditions of this unit were checked"),
+-                SD_VARLINK_DEFINE_FIELD(ConditionResult, SD_VARLINK_BOOL, 0),
++                SD_VARLINK_DEFINE_FIELD(ConditionResult, SD_VARLINK_BOOL, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("Assert result of the last time the configured asserts of this unit were checked"),
+-                SD_VARLINK_DEFINE_FIELD(AssertResult, SD_VARLINK_BOOL, 0),
++                SD_VARLINK_DEFINE_FIELD(AssertResult, SD_VARLINK_BOOL, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("The last time the configured conditions of the unit have been checked"),
+                 SD_VARLINK_DEFINE_FIELD_BY_TYPE(ConditionTimestamp, Timestamp, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("The last time the configured asserts of the unit have been checked"),
+@@ -1986,10 +1986,12 @@ static SD_VARLINK_DEFINE_METHOD_FULL(
+                 SD_VARLINK_DEFINE_INPUT(cgroup, SD_VARLINK_STRING, SD_VARLINK_NULLABLE),
+                 SD_VARLINK_FIELD_COMMENT("If non-null the invocation ID of a unit"),
+                 SD_VARLINK_DEFINE_INPUT(invocationID, SD_VARLINK_STRING, SD_VARLINK_NULLABLE),
+-                SD_VARLINK_FIELD_COMMENT("Configuration of the unit"),
+-                SD_VARLINK_DEFINE_OUTPUT_BY_TYPE(context, UnitContext, 0),
+-                SD_VARLINK_FIELD_COMMENT("Runtime information of the unit"),
+-                SD_VARLINK_DEFINE_OUTPUT_BY_TYPE(runtime, UnitRuntime, 0));
++                SD_VARLINK_FIELD_COMMENT("If non-null and non-empty, only return these fields: 'context' or 'runtime', or one of their fields, e.g. 'runtime.ActiveState'. At most 256."),
++                SD_VARLINK_DEFINE_INPUT(fields, SD_VARLINK_STRING, SD_VARLINK_ARRAY|SD_VARLINK_NULLABLE),
++                SD_VARLINK_FIELD_COMMENT("Configuration of the unit. Always set, unless 'fields' is."),
++                SD_VARLINK_DEFINE_OUTPUT_BY_TYPE(context, UnitContext, SD_VARLINK_NULLABLE),
++                SD_VARLINK_FIELD_COMMENT("Runtime information of the unit. Always set, unless 'fields' is."),
++                SD_VARLINK_DEFINE_OUTPUT_BY_TYPE(runtime, UnitRuntime, SD_VARLINK_NULLABLE));
+ 
+ static SD_VARLINK_DEFINE_METHOD_FULL(
+                 EnqueueJob,
+@@ -2109,9 +2111,9 @@ SD_VARLINK_DEFINE_INTERFACE(
+                 &vl_type_RateLimit,
+                 SD_VARLINK_SYMBOL_COMMENT("An object to represent a unit's conditions"),
+                 &vl_type_Condition,
+-                SD_VARLINK_SYMBOL_COMMENT("An object to represent a unit's context"),
++                SD_VARLINK_SYMBOL_COMMENT("An object to represent a unit's context. In List() replies with 'fields', only the fields asked for are set."),
+                 &vl_type_UnitContext,
+-                SD_VARLINK_SYMBOL_COMMENT("An object to represent a unit's runtime information"),
++                SD_VARLINK_SYMBOL_COMMENT("An object to represent a unit's runtime information. In List() replies with 'fields', only the fields asked for are set."),
+                 &vl_type_UnitRuntime,
+                 SD_VARLINK_SYMBOL_COMMENT("Configuration and mutable runtime state that can be changed on an existing unit"),
+                 &vl_type_UnitProperties,
+diff --git a/test/units/TEST-74-AUX-UTILS.varlinkctl-unit.sh b/test/units/TEST-74-AUX-UTILS.varlinkctl-unit.sh
+index a9346b9a3a..21f1b8fd79 100755
+--- a/test/units/TEST-74-AUX-UTILS.varlinkctl-unit.sh
++++ b/test/units/TEST-74-AUX-UTILS.varlinkctl-unit.sh
+@@ -38,6 +38,79 @@ testcase_list() {
+     varlinkctl call /run/systemd/io.systemd.Manager io.systemd.Unit.List "{\"invocationID\": \"$invocation_id\"}"
+ }
+ 
++check_list_fields_computed() {
++    local unit="${1:?}" preset state live_mount reload
++
++    preset="$(systemctl show -P UnitFilePreset -- "$unit")"
++    state="$(systemctl show -P UnitFileState -- "$unit")"
++    live_mount="$(systemctl show -P CanLiveMount -- "$unit")"
++    reload="$(systemctl show -P NeedDaemonReload -- "$unit")"
++    varlinkctl call /run/systemd/io.systemd.Manager io.systemd.Unit.List \
++               "$(jq -cn --arg u "$unit" '{name: $u, fields: ["context.UnitFilePreset", "runtime.UnitFileState", "runtime.CanLiveMount", "runtime.NeedDaemonReload"]}')" |
++        jq -e --arg preset "$preset" --arg state "$state" --arg live_mount "$live_mount" --arg reload "$reload" \
++           '(.context.UnitFilePreset // "") == $preset and (.runtime.UnitFileState // "") == $state and
++            .runtime.CanLiveMount == ($live_mount == "yes") and .runtime.NeedDaemonReload == ($reload == "yes")'
++}
++
++testcase_list_fields() {
++    local m=/run/systemd/io.systemd.Manager
++
++    # Only the fields asked for
++    varlinkctl call "$m" io.systemd.Unit.List '{"name": "multi-user.target", "fields": ["runtime.ActiveState", "runtime.SubState"]}' |
++        jq -e '(keys == ["runtime"]) and (.runtime | keys == ["ActiveState", "SubState"])'
++    varlinkctl call "$m" io.systemd.Unit.List '{"name": "multi-user.target", "fields": ["context.ID", "runtime.LoadState"]}' |
++        jq -e '. == {"context": {"ID": "multi-user.target"}, "runtime": {"LoadState": "loaded"}}'
++    # A whole output parameter
++    varlinkctl call "$m" io.systemd.Unit.List '{"name": "multi-user.target", "fields": ["runtime"]}' |
++        jq -e '(keys == ["runtime"]) and .runtime.LoadState == "loaded"'
++    # A field that is an object is returned whole
++    varlinkctl call "$m" io.systemd.Unit.List '{"pid": {"pid": 1}, "fields": ["runtime.CGroup"]}' |
++        jq -e '(keys == ["runtime"]) and (.runtime | keys == ["CGroup"]) and .runtime.CGroup.Path == "/init.scope"'
++    # A whole output parameter and one of its fields (in either order) is the whole output parameter
++    varlinkctl call "$m" io.systemd.Unit.List '{"name": "multi-user.target", "fields": ["runtime.LoadState", "runtime"]}' |
++        jq -e '.runtime | has("LoadState") and has("ActiveState")'
++    varlinkctl call "$m" io.systemd.Unit.List '{"name": "multi-user.target", "fields": ["runtime", "runtime.LoadState"]}' |
++        jq -e '.runtime | has("LoadState") and has("ActiveState")'
++    varlinkctl call "$m" io.systemd.Unit.List '{"name": "multi-user.target", "fields": ["context.ID", "context"]}' |
++        jq -e '(keys == ["context"]) and (.context | has("ID") and has("Description"))'
++    # Fields the unit doesn't have (another unit type's) are left out
++    varlinkctl call "$m" io.systemd.Unit.List '{"name": "multi-user.target", "fields": ["runtime.Service"]}' |
++        jq -e '. == {}'
++    # Empty or null means everything
++    varlinkctl call "$m" io.systemd.Unit.List '{"name": "multi-user.target", "fields": []}' |
++        jq -e 'has("context") and has("runtime")'
++    varlinkctl call "$m" io.systemd.Unit.List '{"name": "multi-user.target", "fields": null}' |
++        jq -e 'has("context") and has("runtime")'
++    # All units
++    varlinkctl --more call "$m" io.systemd.Unit.List '{"fields": ["context.ID", "runtime.ActiveState"]}' |
++        jq --seq -s -e 'length > 0 and all(.[]; (keys == ["context", "runtime"]) and (.context | keys == ["ID"]) and (.runtime | keys == ["ActiveState"]))'
++
++    # The values that are only computed when asked for match systemctl's, NeedDaemonReload also after
++    # adding a drop-in
++    for unit in systemd-journald.service multi-user.target -.mount; do
++        check_list_fields_computed "$unit"
++    done
++    mkdir -p /run/systemd/system/multi-user.target.d
++    printf '[Unit]\n' >/run/systemd/system/multi-user.target.d/50-varlinkctl-list-fields.conf
++    [[ "$(systemctl show -P NeedDaemonReload multi-user.target)" == "yes" ]]
++    check_list_fields_computed multi-user.target
++    rm /run/systemd/system/multi-user.target.d/50-varlinkctl-list-fields.conf
++    rmdir --ignore-fail-on-non-empty /run/systemd/system/multi-user.target.d
++    systemctl daemon-reload
++
++    # Paths that aren't fields of the reply, or go below a field of context or runtime
++    for field in '' 'name' 'fields' 'contexts' 'runtimeActiveState' '.runtime' 'runtime.' 'runtime..ActiveState' 'runtime.NoSuchField' \
++                 'runtime.ActiveState.Foo' 'runtime.CGroup.Path' 'context.CGroup.IODeviceWeight.Path'; do
++        varlinkctl call --graceful=org.varlink.service.InvalidParameter "$m" io.systemd.Unit.List \
++                   "$(jq -cn --arg f "$field" '{name: "multi-user.target", fields: [$f]}')" |
++            jq -e '.parameter == "fields"'
++    done
++    # Too many
++    varlinkctl call --graceful=org.varlink.service.InvalidParameter "$m" io.systemd.Unit.List \
++               "$(jq -cn '{name: "multi-user.target", fields: [range(257) | "runtime.ActiveState"]}')" |
++        jq -e '.parameter == "fields"'
++}
++
+ testcase_set_properties() {
+     varlinkctl call --graceful=io.systemd.Unit.NoSuchUnit /run/systemd/io.systemd.Manager io.systemd.Unit.SetProperties '{"runtime": true, "name": "non-existent.service", "properties": {"Markers": ["needs-restart"]}}' |& grep "io.systemd.Unit.NoSuchUnit"
+ 
+-- 
+2.53.1-Meta
+

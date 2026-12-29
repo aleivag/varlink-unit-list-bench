@@ -5,6 +5,13 @@ per listed unit. It uses the `fields` parameter proposed in
 [systemd PR #45017](https://github.com/systemd/systemd/pull/45017) to request
 one field at a time.
 
+**Status:** the first proposal, ndr-1, was merged upstream as
+[systemd#45554](https://github.com/systemd/systemd/pull/45554) and ships in
+systemd v264. It takes `runtime.NeedDaemonReload` from 260 to 34 µs/unit and
+a full `List()` of 1000 units from 607 to 355 ms. [`data/fields.md`](data/fields.md)
+compares every field at the baseline and on upstream main, and shows what the
+open proposals would still save.
+
 - [Methodology](#methodology)
 - [Reproducing](#reproducing)
 - [Results](#results) ([every field: data/fields.md](data/fields.md))
@@ -78,49 +85,74 @@ sudo mkdir -p /etc/systemd/user.conf.d
 printf '[Manager]\nDefaultIOAccounting=yes\n' | sudo tee /etc/systemd/user.conf.d/90-io-accounting.conf
 ```
 
-A stock distribution VM works fine. The published run used Fedora 45 in a
+A stock distribution VM works fine. The published runs used Fedora 45 in a
 [Lima](https://lima-vm.io/) VM on a Mac.
+
+To measure upstream main instead of the pinned commit, point the run at
+upstream and at [`patches/main/`](patches/main), which holds #45017 rebased
+onto that commit and the measurement patch adapted to it:
+
+```sh
+SYSTEMD_GIT=https://github.com/systemd/systemd \
+SYSTEMD_REF=a5a28b920e9e90a463558b181ea090a183fe316d \
+PATCHES=$PWD/patches/main WORK=$PWD/work-main ./run.sh
+```
 
 ## Results
 
 Note: the full field-by-field details are in [`data/fields.md`](data/fields.md).
-A full `List()` of the 1000 units takes 607 ms. Asking for `context.ID`
-alone takes 6 ms. The sections below go through the expensive fields.
+A full `List()` of the 1000 units took 607 ms at the baseline and takes 355 ms
+on upstream main. Asking for `context.ID` alone takes 5–6 ms. The sections
+below go through the expensive fields.
 
-A sample run from 2026-12-18 is in [`data/`](data): the full per-field tables with
-how many units carry each field ([`report.md`](data/report.md)), the raw
-numbers (`bench.json`) and the environment (`meta.json`). It used a stock
-Fedora 45 (kernel 7.2, arm64) in a Lima VM with 8 vCPUs on an Apple M4 Pro,
-with `DefaultIOAccounting=yes`.
+There are two runs, both in a stock Fedora 45 (kernel 7.2, arm64) in a Lima VM
+with 8 vCPUs on an Apple M4 Pro, with `DefaultIOAccounting=yes`:
+
+- **baseline**, 2026-12-18, on the pinned #45017 commit: [`data/`](data).
+- **main**, 2026-12-23, on upstream main with #45017 rebased onto it:
+  [`data/main/`](data/main). It has ndr-1
+  ([systemd#45554](https://github.com/systemd/systemd/pull/45554)).
+
+Each has the full per-field tables with how many units carry each field
+(`report.md`), the raw numbers (`bench.json`) and the environment
+(`meta.json`).
 
 ### Top-level fields
 
-| field | µs/unit | units with it |
-|---|---:|---:|
-| [`runtime.NeedDaemonReload`](details/runtime.NeedDaemonReload.md) | 260.2 | 1000 |
-| [`context.Exec`](details/context.Exec.md) | 99.8 | 916 |
-| [`runtime.CGroup`](details/runtime.CGroup.md) | 89.6 | 890 |
-| [`context.CGroup`](details/context.CGroup.md) | 19.8 | 919 |
-| [`context.Service`](details/context.Service.md) | 14.2 | 887 |
-| [`runtime.Service`](details/runtime.Service.md) | 13.0 | 887 |
-| [`context.Kill`](details/context.Kill.md) | 3.3 | 917 |
-| [the other 106 fields](data/fields.md#top-level-fields) | 0–2.6 each, 78.2 together | |
+Sorted by the cost on main:
 
-Six fields make up about 86 % of the cost: `NeedDaemonReload`, `context.Exec`,
-`runtime.CGroup`, `context.CGroup` and the two Service structs. Everything
-else is a few µs at most: names, states, timestamps and dependency lists.
+| field | baseline µs/unit | main µs/unit | units with it |
+|---|---:|---:|---:|
+| [`context.Exec`](details/context.Exec.md) | 99.8 | 99.8 | 916 |
+| [`runtime.CGroup`](details/runtime.CGroup.md) | 89.6 | 85.8 | 890 |
+| [`runtime.NeedDaemonReload`](details/runtime.NeedDaemonReload.md) | 260.2 | 33.5 (−87 %) | 1000 |
+| [`context.CGroup`](details/context.CGroup.md) | 19.8 | 18.0 | 919 |
+| [`context.Service`](details/context.Service.md) | 14.2 | 13.6 | 887 |
+| [`runtime.Service`](details/runtime.Service.md) | 13.0 | 12.1 | 887 |
+| [`context.Kill`](details/context.Kill.md) | 3.3 | 3.2 | 917 |
+| [the other 106 fields](data/fields.md#top-level-fields) | 0–2.6 each, 78.2 together | 0–2.4 each, 74.7 together | |
+| **sum** | **578.2** | **340.8** | |
+
+Six fields make up most of the cost (86 % at the baseline, 77 % on main):
+`NeedDaemonReload`, `context.Exec`, `runtime.CGroup`, `context.CGroup` and the
+two Service structs. Everything else is a few µs at most: names, states,
+timestamps and dependency lists. Apart from `NeedDaemonReload`, the
+differences between the two runs are within run-to-run variation.
 
 ### runtime.NeedDaemonReload
 
 [Details](details/runtime.NeedDaemonReload.md).
 
-260.2 µs/unit, for a boolean that was `false` on every unit.
+260.2 µs/unit at the baseline, for a boolean that was `false` on every unit.
+33.5 µs/unit on main, since [systemd#45554](https://github.com/systemd/systemd/pull/45554).
 
 For each unit, the manager looks for drop-in directories under every
 directory of the unit search path, bypassing its cache, and stats the unit
 file and its drop-ins. That's about 770 syscalls per unit with the 17
-directories of a user manager; most probe directories that don't exist. This
-field alone is about 43 % of a full `List()`, more than any other field.
+directories of a user manager; most probe directories that don't exist. At
+the baseline this field alone was about 43 % of a full `List()`, more than any
+other field. On main, which checks with a single syscall whether a directory
+exists before resolving it, it is about 9 %.
 
 ### context.Exec
 
@@ -187,10 +219,10 @@ These are cheap: 13.0 and 14.2 µs/unit.
 ### Takeaways
 
 - A client that needs only names and states pays about 5–10 µs per unit. The
-  full reply costs about 600 µs per unit.
-- `runtime.NeedDaemonReload` alone is about 43 % of a full `List()`.
-  Leaving out `runtime.NeedDaemonReload`, `context.Exec` and
-  `runtime.CGroup` saves about 74 %.
+  full reply costs about 355 µs per unit on main (600 at the baseline).
+- On main, `context.Exec` and `runtime.CGroup` are the most expensive fields.
+  Leaving out those two and `runtime.NeedDaemonReload` saves about 62 % of a
+  full `List()` (74 % at the baseline).
 - Inside `runtime.CGroup`, the expensive part is the resource counters, and
   each of them is a file open and read. The cgroup ID and path are almost
   free, so being able to ask for just those would pay off, even more on
@@ -203,13 +235,18 @@ These are cheap: 13.0 and 14.2 µs/unit.
 
 Prototype patches that make the three most expensive objects cheaper without
 changing their answers: `runtime.NeedDaemonReload`, `runtime.CGroup` and
-`context.Exec`. Together they would take the sum of the top-level fields from
-578 to about 272 µs/unit (−53 %), and a full `List()` of the 1000 units from
-607 to about 301 ms (−50 %).
+`context.Exec`. Together they would take the sum of the top-level fields at the
+baseline from 578 to about 272 µs/unit (−53 %), and a full `List()` of the 1000
+units from 607 to about 301 ms (−50 %).
 
-Every field they affect has a **with proposals** column in
-[`data/fields.md`](data/fields.md), with the totals at the end of its
-top-level table. The numbers come from the same-session measurements in
+ndr-1 is merged, so on main the sum is 341 µs/unit and a full `List()` 355 ms.
+The proposals that are still open would take main to about 264 µs/unit (−23 %)
+and 278 ms (−22 %).
+
+Every field they affect has a **still to go** column in
+[`data/fields.md`](data/fields.md), with the totals in
+[How much is left to go?](data/fields.md#how-much-is-left-to-go). The numbers
+come from the same-session measurements in
 [`data/proposals.json`](data/proposals.json).
 
 ### Cheaper runtime.NeedDaemonReload
@@ -245,7 +282,12 @@ Measured in the same VM session, with 1000 units and 31 rounds:
 | + ndr-1, ndr-2, ndr-3 | 23.1 (−91 %) | 20 | 295 ms (−47 %) |
 
 - **ndr-1 alone gets most of the gain**, with no change in behavior, in one
-  function (`unit_file_add_dir()` in `src/shared/dropin.c`).
+  function (`unit_file_add_dir()` in `src/shared/dropin.c`). It was merged as
+  [systemd#45554](https://github.com/systemd/systemd/pull/45554), reworked
+  during review: the check uses `chase_and_access()`, which also covers
+  `--root`, and runs only when there is no path cache to consult. The run on
+  main measures `runtime.NeedDaemonReload` at 33.5 µs/unit, in line with the
+  33.8 measured here.
 - **Same answers.** Each build passed the same checks, and gave the same
   answers as the baseline: no change, a drop-in in a search directory created
   after loading, a drop-in in the transient directory, a drop-in followed by a
@@ -422,20 +464,22 @@ syscalls), and the syscall counts from `strace -c` on the test manager:
 
 | path | what |
 |---|---|
-| `config.sh` | all settings (commit, build type, `UNITS`, `ROUNDS`, paths) |
+| `config.sh` | all settings (commit, patch set, build type, `UNITS`, `ROUNDS`, paths) |
 | `run.sh` | runs every step and writes `results/<timestamp>/` |
 | `scripts/fetch.sh` | fetches the pinned commit into `work/systemd` and applies the patch |
 | `scripts/build.sh` | builds `systemd` and `varlinkctl` in `work/build` |
 | `scripts/start-manager.sh` | starts the test manager in its namespace, with runtime directory `/tmp/ulbench-$UID`, and adds the services |
 | `scripts/bench.py` | the measurement, writes `bench.json` |
 | `scripts/report.py` | `bench.json` + `meta.json` → `report.md` |
-| `scripts/fields.py` | `bench.json` → a table of every field (`data/fields.md`), linking `details/` |
+| `scripts/fields.py` | baseline and main `bench.json` → a table of every field (`data/fields.md`), linking `details/` |
 | `details/` | one page per nested object and expensive field: what it shows and where the time goes |
 | `scripts/stop-manager.sh` | stops the test manager and removes its runtime directory |
 | `patches/` | the measurement-only patch |
+| `patches/main/` | #45017 rebased onto upstream main, and the measurement patch adapted to it; select with `PATCHES=` |
 | `patches/proposals/` | prototype patches that make `runtime.NeedDaemonReload`, `runtime.CGroup` and `context.Exec` cheaper; not applied by `fetch.sh` |
-| `data/proposals.json` | same-session measurements of the proposals; the **with proposals** column of `data/fields.md` |
+| `data/proposals.json` | same-session measurements of the proposals, and which are merged; the **still to go** column of `data/fields.md` |
 | `scripts/ndr-check.sh` | measures `runtime.NeedDaemonReload` on the current build, counts its syscalls and checks its answers |
 | `scripts/cg-check.sh`, `scripts/cg-compare.py` | the same for `runtime.CGroup` and its inner fields; compare the values of two builds |
 | `scripts/object-check.sh`, `scripts/object-compare.py` | the same for any nested object, with an exact comparison (for `context.*`) |
-| `data/` | the published run; `data/fields.md` has every field |
+| `data/` | the baseline run; `data/fields.md` has every field at the baseline and on main |
+| `data/main/` | the run on upstream main |

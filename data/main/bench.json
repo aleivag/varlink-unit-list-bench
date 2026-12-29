@@ -1,0 +1,1941 @@
+{
+ "units": 1000,
+ "rounds": 31,
+ "full_list_ms": 354.867125,
+ "context_id_only_ms": 5.426792000000001,
+ "top": [
+  [
+   "context.Type",
+   0.9245409999999993
+  ],
+  [
+   "context.ID",
+   0.0545
+  ],
+  [
+   "context.Names",
+   0.09979200000000037
+  ],
+  [
+   "context.Description",
+   1.2125
+  ],
+  [
+   "context.Documentation",
+   0.10845800000000054
+  ],
+  [
+   "context.Tags",
+   0.09904099999999925
+  ],
+  [
+   "context.Wants",
+   0.2703739999999998
+  ],
+  [
+   "context.WantedBy",
+   0.20191600000000018
+  ],
+  [
+   "context.Requires",
+   1.3157079999999997
+  ],
+  [
+   "context.RequiredBy",
+   0.6975839999999999
+  ],
+  [
+   "context.Requisite",
+   0.15066700000000038
+  ],
+  [
+   "context.RequisiteOf",
+   0.1745
+  ],
+  [
+   "context.BindsTo",
+   0.206625
+  ],
+  [
+   "context.BoundBy",
+   0.21125
+  ],
+  [
+   "context.PartOf",
+   0.20408299999999963
+  ],
+  [
+   "context.ConsistsOf",
+   0.24658299999999964
+  ],
+  [
+   "context.Upholds",
+   0.26483299999999965
+  ],
+  [
+   "context.UpheldBy",
+   0.24275
+  ],
+  [
+   "context.Conflicts",
+   1.2806670000000004
+  ],
+  [
+   "context.ConflictedBy",
+   0.5530420000000004
+  ],
+  [
+   "context.Before",
+   2.4326659999999993
+  ],
+  [
+   "context.After",
+   2.3943339999999997
+  ],
+  [
+   "context.OnFailure",
+   0.23954100000000017
+  ],
+  [
+   "context.OnFailureOf",
+   0.331875
+  ],
+  [
+   "context.OnSuccess",
+   0.3251670000000004
+  ],
+  [
+   "context.OnSuccessOf",
+   0.3708330000000005
+  ],
+  [
+   "context.PropagatesReloadTo",
+   0.25066700000000036
+  ],
+  [
+   "context.ReloadPropagatedFrom",
+   0.2612079999999996
+  ],
+  [
+   "context.PropagatesStopTo",
+   0.24495899999999984
+  ],
+  [
+   "context.StopPropagatedFrom",
+   0.21604200000000037
+  ],
+  [
+   "context.JoinsNamespaceOf",
+   0.201625
+  ],
+  [
+   "context.RequiresMountsFor",
+   1.02975
+  ],
+  [
+   "context.WantsMountsFor",
+   0.15279100000000018
+  ],
+  [
+   "context.OnSuccessJobMode",
+   0.8830830000000005
+  ],
+  [
+   "context.OnFailureJobMode",
+   0.8538329999999996
+  ],
+  [
+   "context.IgnoreOnIsolate",
+   0.6658340000000007
+  ],
+  [
+   "context.StopWhenUnneeded",
+   0.9156669999999995
+  ],
+  [
+   "context.RefuseManualStart",
+   0.9167079999999996
+  ],
+  [
+   "context.RefuseManualStop",
+   0.9263329999999996
+  ],
+  [
+   "context.AllowIsolate",
+   0.9682090000000008
+  ],
+  [
+   "context.DefaultDependencies",
+   1.0161659999999992
+  ],
+  [
+   "context.SurviveFinalKillSignal",
+   1.0050420000000004
+  ],
+  [
+   "context.CollectMode",
+   1.1757920000000004
+  ],
+  [
+   "context.FailureAction",
+   0.11191799999999967
+  ],
+  [
+   "context.SuccessAction",
+   0.07733400000000074
+  ],
+  [
+   "context.FailureActionExitStatus",
+   0.11041599999999926
+  ],
+  [
+   "context.SuccessActionExitStatus",
+   0.1153739999999998
+  ],
+  [
+   "context.JobTimeoutUSec",
+   0.11920900000000074
+  ],
+  [
+   "context.JobRunningTimeoutUSec",
+   0.16354200000000038
+  ],
+  [
+   "context.JobTimeoutAction",
+   0.10029200000000037
+  ],
+  [
+   "context.JobTimeoutRebootArgument",
+   0.118125
+  ],
+  [
+   "context.StartLimit",
+   1.58175
+  ],
+  [
+   "context.StartLimitAction",
+   0.110125
+  ],
+  [
+   "context.RebootArgument",
+   0.08466699999999946
+  ],
+  [
+   "context.SourcePath",
+   0.09633300000000054
+  ],
+  [
+   "context.Conditions",
+   0.105625
+  ],
+  [
+   "context.Asserts",
+   0.07104200000000037
+  ],
+  [
+   "context.Triggers",
+   0.18291700000000038
+  ],
+  [
+   "context.TriggeredBy",
+   0.1892510000000002
+  ],
+  [
+   "context.AccessSELinuxContext",
+   0.11429199999999946
+  ],
+  [
+   "context.FragmentPath",
+   1.310625
+  ],
+  [
+   "context.DropInPaths",
+   0.10758399999999983
+  ],
+  [
+   "context.UnitFilePreset",
+   0.08004100000000017
+  ],
+  [
+   "context.Transient",
+   0.9
+  ],
+  [
+   "context.Perpetual",
+   0.8524589999999999
+  ],
+  [
+   "context.DebugInvocation",
+   1.0355
+  ],
+  [
+   "context.CGroup",
+   18.007458
+  ],
+  [
+   "context.Exec",
+   99.795667
+  ],
+  [
+   "context.Kill",
+   3.2329160000000003
+  ],
+  [
+   "context.Service",
+   13.608457999999999
+  ],
+  [
+   "context.Automount",
+   0.09541700000000038
+  ],
+  [
+   "context.Mount",
+   0.28566600000000014
+  ],
+  [
+   "context.Path",
+   0.08704200000000037
+  ],
+  [
+   "context.Scope",
+   0.08820799999999963
+  ],
+  [
+   "context.Socket",
+   0.106875
+  ],
+  [
+   "context.Swap",
+   0.1375
+  ],
+  [
+   "context.Timer",
+   0.10983399999999983
+  ],
+  [
+   "runtime.Following",
+   0.6118739999999998
+  ],
+  [
+   "runtime.LoadState",
+   1.604875
+  ],
+  [
+   "runtime.ActiveState",
+   1.458
+  ],
+  [
+   "runtime.FreezerState",
+   1.5335409999999992
+  ],
+  [
+   "runtime.SubState",
+   1.455375
+  ],
+  [
+   "runtime.UnitFileState",
+   1.4002090000000007
+  ],
+  [
+   "runtime.StateChangeTimestamp",
+   2.1367090000000006
+  ],
+  [
+   "runtime.ActiveEnterTimestamp",
+   2.09025
+  ],
+  [
+   "runtime.ActiveExitTimestamp",
+   0.5392920000000003
+  ],
+  [
+   "runtime.InactiveEnterTimestamp",
+   0.5630409999999992
+  ],
+  [
+   "runtime.InactiveExitTimestamp",
+   2.3453330000000006
+  ],
+  [
+   "runtime.CanStart",
+   1.4179169999999994
+  ],
+  [
+   "runtime.CanStop",
+   1.350709
+  ],
+  [
+   "runtime.CanReload",
+   1.3965
+  ],
+  [
+   "runtime.CanIsolate",
+   1.4915840000000007
+  ],
+  [
+   "runtime.CanClean",
+   0.5402079999999996
+  ],
+  [
+   "runtime.CanFreeze",
+   1.555125
+  ],
+  [
+   "runtime.CanLiveMount",
+   2.072626
+  ],
+  [
+   "runtime.JobId",
+   0.52025
+  ],
+  [
+   "runtime.NeedDaemonReload",
+   33.509208
+  ],
+  [
+   "runtime.ConditionResult",
+   1.5002920000000004
+  ],
+  [
+   "runtime.AssertResult",
+   1.5154579999999995
+  ],
+  [
+   "runtime.ConditionTimestamp",
+   2.068834
+  ],
+  [
+   "runtime.AssertTimestamp",
+   2.03825
+  ],
+  [
+   "runtime.InvocationID",
+   1.7238340000000008
+  ],
+  [
+   "runtime.Markers",
+   0.5101670000000004
+  ],
+  [
+   "runtime.ActivationDetails",
+   0.547125
+  ],
+  [
+   "runtime.CGroup",
+   85.81470900000001
+  ],
+  [
+   "runtime.Automount",
+   0.5044179999999997
+  ],
+  [
+   "runtime.Mount",
+   0.5732910000000002
+  ],
+  [
+   "runtime.Path",
+   0.5275840000000007
+  ],
+  [
+   "runtime.Scope",
+   0.4930010000000002
+  ],
+  [
+   "runtime.Service",
+   12.144333
+  ],
+  [
+   "runtime.Socket",
+   0.5376660000000002
+  ],
+  [
+   "runtime.Swap",
+   0.5574589999999998
+  ],
+  [
+   "runtime.Timer",
+   0.5683329999999996
+  ]
+ ],
+ "inner": {
+  "runtime.Service": [
+   [
+    "MainPID",
+    1.1160420000000004
+   ],
+   [
+    "ControlPID",
+    0.00775
+   ],
+   [
+    "StatusText",
+    -0.025625
+   ],
+   [
+    "StatusErrno",
+    0.302125
+   ],
+   [
+    "StatusBusError",
+    0.031458999999999834
+   ],
+   [
+    "StatusVarlinkError",
+    0.002582999999999629
+   ],
+   [
+    "Result",
+    0.22595799999999963
+   ],
+   [
+    "ReloadResult",
+    0.23216599999999926
+   ],
+   [
+    "CleanResult",
+    0.2544580000000005
+   ],
+   [
+    "LiveMountResult",
+    0.29145900000000075
+   ],
+   [
+    "NFileDescriptorStore",
+    0.02629099999999926
+   ],
+   [
+    "NRestarts",
+    0.03308299999999963
+   ],
+   [
+    "NConsecutiveRestarts",
+    -0.013542000000000371
+   ],
+   [
+    "RestartUSecNext",
+    0.23575
+   ],
+   [
+    "TimeoutAbortUSec",
+    0.2579170000000004
+   ],
+   [
+    "ExecMain",
+    2.232375000000001
+   ],
+   [
+    "ExecConditionStatus",
+    -0.02125
+   ],
+   [
+    "ExecStartPreStatus",
+    0.013333999999999832
+   ],
+   [
+    "ExecStartStatus",
+    2.5109169999999996
+   ],
+   [
+    "ExecStartPostStatus",
+    0.01916700000000037
+   ],
+   [
+    "ExecReloadStatus",
+    0.029376000000000204
+   ],
+   [
+    "ExecReloadPostStatus",
+    0.0012910000000001674
+   ],
+   [
+    "ExecStopStatus",
+    0.015791000000000166
+   ],
+   [
+    "ExecStopPostStatus",
+    -0.02691700000000037
+   ],
+   [
+    "UID",
+    0.03454200000000037
+   ],
+   [
+    "GID",
+    -0.0015
+   ]
+  ],
+  "context.Service": [
+   [
+    "Type",
+    0.4572510000000002
+   ],
+   [
+    "StandardInputFileDescriptor",
+    0.00525
+   ],
+   [
+    "StandardOutputFileDescriptor",
+    0.0036669999999994615
+   ],
+   [
+    "StandardErrorFileDescriptor",
+    -0.00025
+   ],
+   [
+    "ExitType",
+    0.4701660000000002
+   ],
+   [
+    "Restart",
+    0.46654100000000015
+   ],
+   [
+    "RestartMode",
+    0.5925839999999998
+   ],
+   [
+    "PIDFile",
+    0.0006660000000001673
+   ],
+   [
+    "RestartUSec",
+    0.6129159999999992
+   ],
+   [
+    "RestartSteps",
+    -0.01125
+   ],
+   [
+    "RestartMaxDelayUSec",
+    -0.0004590000000007421
+   ],
+   [
+    "StabilityUSec",
+    0.5750829999999997
+   ],
+   [
+    "RestartMaxConsecutive",
+    -0.03225
+   ],
+   [
+    "RestartRandomizedDelayUSec",
+    -0.01241700000000037
+   ],
+   [
+    "TimeoutStartUSec",
+    0.535875
+   ],
+   [
+    "TimeoutStopUSec",
+    0.5356670000000003
+   ],
+   [
+    "TimeoutStartFailureMode",
+    0.6072919999999995
+   ],
+   [
+    "TimeoutStopFailureMode",
+    0.648625
+   ],
+   [
+    "RuntimeMaxUSec",
+    0.015167000000000371
+   ],
+   [
+    "RuntimeRandomizedExtraUSec",
+    0.05216700000000037
+   ],
+   [
+    "WatchdogUSec",
+    -0.011582000000000335
+   ],
+   [
+    "RemainAfterExit",
+    0.5970830000000006
+   ],
+   [
+    "RootDirectoryStartOnly",
+    0.6146670000000004
+   ],
+   [
+    "GuessMainPID",
+    0.5625839999999999
+   ],
+   [
+    "SuccessExitStatus",
+    0.0050830000000005385
+   ],
+   [
+    "RestartPreventExitStatus",
+    -0.009376000000000204
+   ],
+   [
+    "RestartForceExitStatus",
+    0.010207999999999629
+   ],
+   [
+    "BusName",
+    0.008626000000000203
+   ],
+   [
+    "NotifyAccess",
+    0.57125
+   ],
+   [
+    "FileDescriptorStoreMax",
+    -0.013875
+   ],
+   [
+    "FileDescriptorStorePreserve",
+    0.659625
+   ],
+   [
+    "USBFunctionDescriptors",
+    -0.021626000000000204
+   ],
+   [
+    "USBFunctionStrings",
+    -0.016625
+   ],
+   [
+    "OOMPolicy",
+    0.5502920000000003
+   ],
+   [
+    "OpenFile",
+    -0.006582999999999629
+   ],
+   [
+    "ExtraFileDescriptorNames",
+    0.003957999999999629
+   ],
+   [
+    "ReloadSignal",
+    0.5650839999999998
+   ],
+   [
+    "RefreshOnReload",
+    0.011083000000000539
+   ],
+   [
+    "ExecCondition",
+    0.001792000000000371
+   ],
+   [
+    "ExecStart",
+    2.960498999999999
+   ],
+   [
+    "ExecStartPre",
+    0.000625
+   ],
+   [
+    "ExecStartPost",
+    0.017
+   ],
+   [
+    "ExecReload",
+    -0.009582999999999628
+   ],
+   [
+    "ExecReloadPost",
+    -0.0017909999999992578
+   ],
+   [
+    "ExecStop",
+    -0.02558300000000054
+   ],
+   [
+    "ExecStopPost",
+    -0.09508200000000033
+   ]
+  ],
+  "runtime.CGroup": [
+   [
+    "ID",
+    0.45633300000000054
+   ],
+   [
+    "Path",
+    0.8345410000000002
+   ],
+   [
+    "MemoryCurrent",
+    5.519833
+   ],
+   [
+    "MemoryPeak",
+    5.5111680000000005
+   ],
+   [
+    "MemorySwapCurrent",
+    5.354584
+   ],
+   [
+    "MemorySwapPeak",
+    5.4534590000000005
+   ],
+   [
+    "MemoryZSwapCurrent",
+    5.634209000000001
+   ],
+   [
+    "MemoryAvailable",
+    15.983332999999998
+   ],
+   [
+    "EffectiveMemoryMax",
+    4.760875
+   ],
+   [
+    "EffectiveMemoryHigh",
+    4.791873999999999
+   ],
+   [
+    "EffectiveMemoryNodes",
+    0.015623999999999796
+   ],
+   [
+    "CPUUsageNSec",
+    6.348291000000001
+   ],
+   [
+    "EffectiveCPUs",
+    0.02158299999999963
+   ],
+   [
+    "TasksCurrent",
+    6.668624999999999
+   ],
+   [
+    "EffectiveTasksMax",
+    16.053834
+   ],
+   [
+    "IPIngressBytes",
+    0.04804200000000037
+   ],
+   [
+    "IPIngressPackets",
+    0.04779099999999926
+   ],
+   [
+    "IPEgressBytes",
+    0.06470900000000074
+   ],
+   [
+    "IPEgressPackets",
+    0.08808399999999983
+   ],
+   [
+    "IOReadBytes",
+    5.867958
+   ],
+   [
+    "IOReadOperations",
+    5.5395829999999995
+   ],
+   [
+    "IOWriteBytes",
+    5.929667
+   ],
+   [
+    "IOWriteOperations",
+    5.6435
+   ],
+   [
+    "OOMKills",
+    0.56775
+   ],
+   [
+    "ManagedOOMKills",
+    0.5390820000000003
+   ]
+  ],
+  "context.CGroup": [
+   [
+    "Slice",
+    0.7027919999999994
+   ],
+   [
+    "CPUWeight",
+    -0.05870799999999963
+   ],
+   [
+    "StartupCPUWeight",
+    0.028042000000000372
+   ],
+   [
+    "CPUQuotaPerSecUSec",
+    -0.01075
+   ],
+   [
+    "CPUQuotaPeriodUSec",
+    -0.06641700000000036
+   ],
+   [
+    "AllowedCPUs",
+    -0.006623999999999796
+   ],
+   [
+    "StartupAllowedCPUs",
+    -0.026958999999999834
+   ],
+   [
+    "CPUSetPartition",
+    0.5974590000000007
+   ],
+   [
+    "MemoryAccounting",
+    0.6562090000000007
+   ],
+   [
+    "MemoryMin",
+    0.008332999999999629
+   ],
+   [
+    "MemoryMinScale",
+    -0.008333000000000538
+   ],
+   [
+    "MemoryLow",
+    -0.02504200000000037
+   ],
+   [
+    "MemoryLowScale",
+    -0.04495799999999963
+   ],
+   [
+    "StartupMemoryLow",
+    -0.0645010000000002
+   ],
+   [
+    "MemoryHigh",
+    0.0885
+   ],
+   [
+    "MemoryHighScale",
+    0.013166000000000167
+   ],
+   [
+    "StartupMemoryHigh",
+    0.009625
+   ],
+   [
+    "MemoryMax",
+    0.71675
+   ],
+   [
+    "MemoryMaxScale",
+    0.01841700000000037
+   ],
+   [
+    "StartupMemoryMax",
+    0.02408299999999963
+   ],
+   [
+    "MemorySwapMax",
+    -0.02625
+   ],
+   [
+    "MemorySwapMaxScale",
+    -0.011457999999999628
+   ],
+   [
+    "StartupMemorySwapMax",
+    8.400000000074215e-05
+   ],
+   [
+    "MemoryZSwapMax",
+    -0.009667000000000371
+   ],
+   [
+    "MemoryZSwapMaxScale",
+    -0.004332999999999629
+   ],
+   [
+    "StartupMemoryZSwapMax",
+    -0.009916000000000168
+   ],
+   [
+    "MemoryZSwapWriteback",
+    0.9069569999999995
+   ],
+   [
+    "AllowedMemoryNodes",
+    0.01058299999999963
+   ],
+   [
+    "StartupAllowedMemoryNodes",
+    -0.038167000000000374
+   ],
+   [
+    "TasksAccounting",
+    0.6061670000000003
+   ],
+   [
+    "TasksMax",
+    1.124834
+   ],
+   [
+    "TasksMaxScale",
+    0.006292000000000371
+   ],
+   [
+    "IOAccounting",
+    0.6186659999999993
+   ],
+   [
+    "IOWeight",
+    0.012123999999999796
+   ],
+   [
+    "StartupIOWeight",
+    -0.0035
+   ],
+   [
+    "IODeviceWeight",
+    0.0012489999999997963
+   ],
+   [
+    "IOReadBandwidthMax",
+    0.04441700000000037
+   ],
+   [
+    "IOWriteBandwidthMax",
+    0.003334000000000742
+   ],
+   [
+    "IOReadIOPSMax",
+    0.023833000000000538
+   ],
+   [
+    "IOWriteIOPSMax",
+    -0.02445899999999983
+   ],
+   [
+    "IODeviceLatencyTargetUSec",
+    -0.02795799999999963
+   ],
+   [
+    "IPAccounting",
+    0.7145830000000005
+   ],
+   [
+    "IPAddressAllow",
+    0.01066700000000037
+   ],
+   [
+    "IPAddressDeny",
+    -0.05029200000000037
+   ],
+   [
+    "SocketBindAllow",
+    0.024042000000000372
+   ],
+   [
+    "SocketBindDeny",
+    0.0014169999999994617
+   ],
+   [
+    "RestrictNetworkInterfaces",
+    0.00979199999999946
+   ],
+   [
+    "BindNetworkInterface",
+    0.05333399999999983
+   ],
+   [
+    "NFTSet",
+    0.012457999999999629
+   ],
+   [
+    "IPIngressFilterPath",
+    0.00625
+   ],
+   [
+    "IPEgressFilterPath",
+    -0.009542000000000371
+   ],
+   [
+    "BPFProgram",
+    -0.01625
+   ],
+   [
+    "DeviceAllow",
+    -0.02425
+   ],
+   [
+    "DevicePolicy",
+    0.7332079999999996
+   ],
+   [
+    "Delegate",
+    0.6460839999999999
+   ],
+   [
+    "DelegateSubgroup",
+    -0.047541000000000166
+   ],
+   [
+    "DelegateControllers",
+    0.02
+   ],
+   [
+    "DisableControllers",
+    0.013292000000000371
+   ],
+   [
+    "ManagedOOMSwap",
+    0.7894160000000001
+   ],
+   [
+    "ManagedOOMMemoryPressure",
+    0.9307920000000004
+   ],
+   [
+    "ManagedOOMMemoryPressureLimit",
+    0.02329200000000037
+   ],
+   [
+    "ManagedOOMMemoryPressureDurationUSec",
+    0.050457000000000335
+   ],
+   [
+    "ManagedOOMPreference",
+    0.8352920000000004
+   ],
+   [
+    "OOMRules",
+    0.0265
+   ],
+   [
+    "MemoryPressureWatch",
+    0.8929170000000004
+   ],
+   [
+    "MemoryPressureThresholdUSec",
+    0.9030410000000002
+   ],
+   [
+    "CPUPressureWatch",
+    0.7238329999999996
+   ],
+   [
+    "CPUPressureThresholdUSec",
+    0.795625
+   ],
+   [
+    "IOPressureWatch",
+    0.8264170000000004
+   ],
+   [
+    "IOPressureThresholdUSec",
+    0.9052079999999997
+   ],
+   [
+    "CoredumpReceive",
+    0.6861660000000002
+   ]
+  ],
+  "context.Kill": [
+   [
+    "KillMode",
+    0.41808300000000054
+   ],
+   [
+    "KillSignal",
+    0.27958399999999983
+   ],
+   [
+    "RestartKillSignal",
+    0.33808299999999963
+   ],
+   [
+    "SendSIGHUP",
+    0.264125
+   ],
+   [
+    "SendSIGKILL",
+    0.24754100000000018
+   ],
+   [
+    "FinalKillSignal",
+    0.3455
+   ],
+   [
+    "WatchdogSignal",
+    0.34191700000000036
+   ]
+  ],
+  "context.Exec": [
+   [
+    "ExecSearchPath",
+    0.007875
+   ],
+   [
+    "WorkingDirectory",
+    1.5783319999999985
+   ],
+   [
+    "RootDirectory",
+    -0.014541999999999462
+   ],
+   [
+    "RootImage",
+    0.03675100000000021
+   ],
+   [
+    "RootMStack",
+    0.057748999999999794
+   ],
+   [
+    "RootImageOptions",
+    0.08370799999999871
+   ],
+   [
+    "RootEphemeral",
+    1.2652919999999994
+   ],
+   [
+    "RootHash",
+    0.019165999999999257
+   ],
+   [
+    "RootHashPath",
+    0.0515
+   ],
+   [
+    "RootHashSignature",
+    -0.019041999999999462
+   ],
+   [
+    "RootHashSignaturePath",
+    -0.0022919999999994616
+   ],
+   [
+    "RootVerity",
+    0.08716600000000108
+   ],
+   [
+    "RootImagePolicy",
+    3.735667000000001
+   ],
+   [
+    "MountImagePolicy",
+    3.717626
+   ],
+   [
+    "ExtensionImagePolicy",
+    3.6086670000000014
+   ],
+   [
+    "MountAPIVFS",
+    1.215458999999999
+   ],
+   [
+    "BindLogSockets",
+    1.1055840000000008
+   ],
+   [
+    "ProtectProc",
+    1.3160419999999995
+   ],
+   [
+    "ProcSubset",
+    1.2376659999999993
+   ],
+   [
+    "BindPaths",
+    -0.049125
+   ],
+   [
+    "BindReadOnlyPaths",
+    0.025707999999998718
+   ],
+   [
+    "MountImages",
+    0.04420900000000074
+   ],
+   [
+    "ExtensionImages",
+    -0.025
+   ],
+   [
+    "ExtensionDirectories",
+    -0.16729199999999947
+   ],
+   [
+    "User",
+    0.04270800000000054
+   ],
+   [
+    "Group",
+    0.0388739999999998
+   ],
+   [
+    "DynamicUser",
+    1.0503340000000008
+   ],
+   [
+    "SupplementaryGroups",
+    -0.013459000000000743
+   ],
+   [
+    "SetLoginEnvironment",
+    -0.043625
+   ],
+   [
+    "PAMName",
+    -0.004998999999999796
+   ],
+   [
+    "CapabilityBoundingSet",
+    8.402124000000002
+   ],
+   [
+    "AmbientCapabilities",
+    0.027584000000000743
+   ],
+   [
+    "NoNewPrivileges",
+    1.426791000000001
+   ],
+   [
+    "SecureBits",
+    0.129875
+   ],
+   [
+    "SELinuxContext",
+    -0.11391699999999946
+   ],
+   [
+    "AppArmorProfile",
+    0.0645
+   ],
+   [
+    "SmackProcessLabel",
+    0.09766699999999946
+   ],
+   [
+    "Limits",
+    15.604042999999999
+   ],
+   [
+    "UMask",
+    0.8953319999999985
+   ],
+   [
+    "CoredumpFilter",
+    0.9947080000000006
+   ],
+   [
+    "KeyringMode",
+    1.225625
+   ],
+   [
+    "OOMScoreAdjust",
+    1.375875
+   ],
+   [
+    "TimerSlackNSec",
+    1.12075
+   ],
+   [
+    "Personality",
+    -0.01804099999999926
+   ],
+   [
+    "IgnoreSIGPIPE",
+    1.1509160000000012
+   ],
+   [
+    "Nice",
+    1.2113330000000004
+   ],
+   [
+    "CPUSchedulingPolicy",
+    1.5781669999999994
+   ],
+   [
+    "CPUSchedulingPriority",
+    1.3629570000000004
+   ],
+   [
+    "CPUSchedulingResetOnFork",
+    0.928375
+   ],
+   [
+    "CPUAffinity",
+    -0.005626000000000204
+   ],
+   [
+    "NUMAPolicy",
+    -0.04420900000000074
+   ],
+   [
+    "NUMAMask",
+    0.01833299999999872
+   ],
+   [
+    "IOSchedulingClass",
+    1.567
+   ],
+   [
+    "IOSchedulingPriority",
+    1.2234170000000013
+   ],
+   [
+    "MemoryKSM",
+    0.007709000000000742
+   ],
+   [
+    "MemoryTHP",
+    1.3370830000000005
+   ],
+   [
+    "ProtectSystem",
+    1.3138339999999988
+   ],
+   [
+    "ProtectHome",
+    1.257875
+   ],
+   [
+    "RuntimeDirectory",
+    0.031543000000001487
+   ],
+   [
+    "StateDirectory",
+    -0.008583000000000538
+   ],
+   [
+    "CacheDirectory",
+    0.03220799999999872
+   ],
+   [
+    "LogsDirectory",
+    -0.005708000000000538
+   ],
+   [
+    "ConfigurationDirectory",
+    0.010875
+   ],
+   [
+    "RuntimeDirectoryPreserve",
+    1.5689589999999989
+   ],
+   [
+    "TimeoutCleanUSec",
+    0.04358400000000074
+   ],
+   [
+    "ReadWritePaths",
+    -0.01916700000000128
+   ],
+   [
+    "ReadOnlyPaths",
+    -0.02508300000000054
+   ],
+   [
+    "InaccessiblePaths",
+    -0.020915999999999258
+   ],
+   [
+    "ExecPaths",
+    0.007416999999999461
+   ],
+   [
+    "NoExecPaths",
+    -0.02845799999999872
+   ],
+   [
+    "TemporaryFileSystem",
+    0.03695799999999872
+   ],
+   [
+    "PrivateTmp",
+    1.3130830000000004
+   ],
+   [
+    "PrivateDevices",
+    1.3689989999999999
+   ],
+   [
+    "PrivateNetwork",
+    1.3205829999999987
+   ],
+   [
+    "NetworkNamespacePath",
+    0.03604199999999946
+   ],
+   [
+    "PrivateIPC",
+    1.330125
+   ],
+   [
+    "IPCNamespacePath",
+    0.0036669999999994615
+   ],
+   [
+    "PrivatePIDs",
+    1.3654580000000005
+   ],
+   [
+    "PrivateUsers",
+    1.349625
+   ],
+   [
+    "UserNamespacePath",
+    -0.06770800000000053
+   ],
+   [
+    "ProtectHostname",
+    1.429125
+   ],
+   [
+    "ProtectClock",
+    1.2575419999999995
+   ],
+   [
+    "ProtectKernelTunables",
+    1.3441659999999993
+   ],
+   [
+    "ProtectKernelModules",
+    1.3716660000000012
+   ],
+   [
+    "ProtectKernelLogs",
+    1.562083999999999
+   ],
+   [
+    "ProtectControlGroups",
+    1.4255829999999987
+   ],
+   [
+    "RestrictAddressFamilies",
+    0.04620800000000054
+   ],
+   [
+    "RestrictFilesystems",
+    -0.041458000000000536
+   ],
+   [
+    "IOUringFilter",
+    0.003540999999999258
+   ],
+   [
+    "RestrictNamespaces",
+    2.187084000000001
+   ],
+   [
+    "DelegateNamespaces",
+    2.0736670000000013
+   ],
+   [
+    "PrivatePBF",
+    1.337708999999999
+   ],
+   [
+    "BPFDelegateCommands",
+    1.1650830000000005
+   ],
+   [
+    "BPFDelegateMaps",
+    1.0144580000000005
+   ],
+   [
+    "BPFDelegatePrograms",
+    1.226333999999999
+   ],
+   [
+    "BPFDelegateAttachments",
+    1.147833999999999
+   ],
+   [
+    "LockPersonality",
+    1.2735840000000007
+   ],
+   [
+    "MemoryDenyWriteExecute",
+    1.3946239999999999
+   ],
+   [
+    "RestrictRealtime",
+    1.4022919999999994
+   ],
+   [
+    "RestrictSUIDSGID",
+    1.4790829999999988
+   ],
+   [
+    "RemoveIPC",
+    1.2581659999999992
+   ],
+   [
+    "PrivateMounts",
+    0.013334000000000743
+   ],
+   [
+    "MountFlags",
+    0.03504100000000108
+   ],
+   [
+    "SystemCallFilter",
+    0.10241699999999947
+   ],
+   [
+    "SystemCallErrorNumber",
+    1.2834159999999992
+   ],
+   [
+    "SystemCallArchitectures",
+    0.08029099999999925
+   ],
+   [
+    "SystemCallLog",
+    0.06320800000000054
+   ],
+   [
+    "Environment",
+    1.2577920000000014
+   ],
+   [
+    "EnvironmentFiles",
+    -0.04383300000000054
+   ],
+   [
+    "PassEnvironment",
+    0.027958000000000538
+   ],
+   [
+    "UnsetEnvironment",
+    0.04425100000000021
+   ],
+   [
+    "StandardInput",
+    1.382958999999999
+   ],
+   [
+    "StandardOutput",
+    1.333916000000001
+   ],
+   [
+    "StandardError",
+    1.3120840000000007
+   ],
+   [
+    "StandardInputFileDescriptorName",
+    0.062040999999999256
+   ],
+   [
+    "StandardOutputFileDescriptorName",
+    0.05833400000000074
+   ],
+   [
+    "StandardErrorFileDescriptorName",
+    -0.08616599999999926
+   ],
+   [
+    "StandardInputData",
+    -0.017125
+   ],
+   [
+    "LogLevelMax",
+    1.5910829999999987
+   ],
+   [
+    "LogExtraFields",
+    -0.0817489999999998
+   ],
+   [
+    "LogRateLimit",
+    0.005959000000000742
+   ],
+   [
+    "LogFilterPatterns",
+    0.02908299999999872
+   ],
+   [
+    "LogNamespace",
+    -0.022498999999999797
+   ],
+   [
+    "SyslogIdentifier",
+    -0.046333999999998925
+   ],
+   [
+    "SyslogFacility",
+    1.3216669999999995
+   ],
+   [
+    "SyslogLevel",
+    1.2189159999999992
+   ],
+   [
+    "SyslogLevelPrefix",
+    1.405
+   ],
+   [
+    "TTYPath",
+    0.014583000000000538
+   ],
+   [
+    "TTYReset",
+    -0.05191600000000108
+   ],
+   [
+    "TTYVHangup",
+    -0.08095800000000054
+   ],
+   [
+    "TTYRows",
+    -0.031125
+   ],
+   [
+    "TTYColumns",
+    -0.018041000000001077
+   ],
+   [
+    "TTYVTDisallocate",
+    0.00441700000000128
+   ],
+   [
+    "LoadCredential",
+    -0.048334000000000744
+   ],
+   [
+    "LoadCredentialEncrypted",
+    0.004833000000000538
+   ],
+   [
+    "ImportCredential",
+    0.008540999999999258
+   ],
+   [
+    "SetCredential",
+    0.041833000000000536
+   ],
+   [
+    "SetCredentialEncrypted",
+    0.01833299999999872
+   ],
+   [
+    "UtmpIdentifier",
+    -0.029958999999998924
+   ],
+   [
+    "UtmpMode",
+    1.366375
+   ]
+  ]
+ },
+ "presence": {
+  "context.Type": 1000,
+  "context.ID": 1000,
+  "context.Description": 996,
+  "context.Requires": 919,
+  "context.Conflicts": 893,
+  "context.Before": 907,
+  "context.After": 921,
+  "context.RequiresMountsFor": 915,
+  "context.OnSuccessJobMode": 1000,
+  "context.OnFailureJobMode": 1000,
+  "context.IgnoreOnIsolate": 1000,
+  "context.StopWhenUnneeded": 1000,
+  "context.RefuseManualStart": 1000,
+  "context.RefuseManualStop": 1000,
+  "context.AllowIsolate": 1000,
+  "context.DefaultDependencies": 1000,
+  "context.SurviveFinalKillSignal": 1000,
+  "context.CollectMode": 1000,
+  "context.StartLimit": 1000,
+  "context.FragmentPath": 894,
+  "context.Transient": 1000,
+  "context.Perpetual": 1000,
+  "context.DebugInvocation": 1000,
+  "context.CGroup": 919,
+  "context.Exec": 916,
+  "context.Kill": 917,
+  "context.Service": 887,
+  "context.Documentation": 9,
+  "context.AccessSELinuxContext": 7,
+  "context.UnitFilePreset": 7,
+  "context.JobRunningTimeoutUSec": 71,
+  "context.WantsMountsFor": 29,
+  "context.SourcePath": 24,
+  "context.Mount": 25,
+  "context.Wants": 10,
+  "context.Swap": 4,
+  "context.RequiredBy": 3,
+  "context.WantedBy": 7,
+  "context.ConflictedBy": 1,
+  "context.Scope": 1,
+  "runtime.LoadState": 1000,
+  "runtime.ActiveState": 1000,
+  "runtime.FreezerState": 1000,
+  "runtime.SubState": 1000,
+  "runtime.UnitFileState": 894,
+  "runtime.StateChangeTimestamp": 995,
+  "runtime.ActiveEnterTimestamp": 995,
+  "runtime.InactiveExitTimestamp": 995,
+  "runtime.CanStart": 1000,
+  "runtime.CanStop": 1000,
+  "runtime.CanReload": 1000,
+  "runtime.CanIsolate": 1000,
+  "runtime.CanFreeze": 1000,
+  "runtime.CanLiveMount": 1000,
+  "runtime.NeedDaemonReload": 1000,
+  "runtime.ConditionResult": 1000,
+  "runtime.AssertResult": 1000,
+  "runtime.ConditionTimestamp": 893,
+  "runtime.AssertTimestamp": 893,
+  "runtime.InvocationID": 988,
+  "runtime.CGroup": 890,
+  "runtime.Service": 887,
+  "runtime.Mount": 25,
+  "runtime.Swap": 4,
+  "runtime.Following": 55,
+  "runtime.Scope": 1,
+  "runtime.Service.MainPID": 887,
+  "runtime.Service.StatusErrno": 887,
+  "runtime.Service.Result": 887,
+  "runtime.Service.ReloadResult": 887,
+  "runtime.Service.CleanResult": 887,
+  "runtime.Service.LiveMountResult": 887,
+  "runtime.Service.RestartUSecNext": 887,
+  "runtime.Service.TimeoutAbortUSec": 887,
+  "runtime.Service.ExecMain": 887,
+  "runtime.Service.ExecStartStatus": 887,
+  "context.Service.Type": 887,
+  "context.Service.ExitType": 887,
+  "context.Service.Restart": 887,
+  "context.Service.RestartMode": 887,
+  "context.Service.RestartUSec": 887,
+  "context.Service.StabilityUSec": 887,
+  "context.Service.TimeoutStartUSec": 887,
+  "context.Service.TimeoutStopUSec": 887,
+  "context.Service.TimeoutStartFailureMode": 887,
+  "context.Service.TimeoutStopFailureMode": 887,
+  "context.Service.RemainAfterExit": 887,
+  "context.Service.RootDirectoryStartOnly": 887,
+  "context.Service.GuessMainPID": 887,
+  "context.Service.NotifyAccess": 887,
+  "context.Service.FileDescriptorStorePreserve": 887,
+  "context.Service.OOMPolicy": 887,
+  "context.Service.ReloadSignal": 887,
+  "context.Service.ExecStart": 887,
+  "runtime.CGroup.ID": 890,
+  "runtime.CGroup.Path": 890,
+  "runtime.CGroup.MemoryCurrent": 890,
+  "runtime.CGroup.MemoryPeak": 890,
+  "runtime.CGroup.MemorySwapCurrent": 890,
+  "runtime.CGroup.MemorySwapPeak": 890,
+  "runtime.CGroup.MemoryZSwapCurrent": 890,
+  "runtime.CGroup.MemoryAvailable": 890,
+  "runtime.CGroup.EffectiveMemoryMax": 890,
+  "runtime.CGroup.EffectiveMemoryHigh": 890,
+  "runtime.CGroup.CPUUsageNSec": 890,
+  "runtime.CGroup.TasksCurrent": 890,
+  "runtime.CGroup.EffectiveTasksMax": 890,
+  "runtime.CGroup.IOReadBytes": 890,
+  "runtime.CGroup.IOReadOperations": 890,
+  "runtime.CGroup.IOWriteBytes": 890,
+  "runtime.CGroup.IOWriteOperations": 890,
+  "runtime.CGroup.OOMKills": 890,
+  "runtime.CGroup.ManagedOOMKills": 890,
+  "context.CGroup.Slice": 918,
+  "context.CGroup.CPUSetPartition": 919,
+  "context.CGroup.MemoryAccounting": 919,
+  "context.CGroup.MemoryMax": 887,
+  "context.CGroup.MemoryZSwapWriteback": 919,
+  "context.CGroup.TasksAccounting": 919,
+  "context.CGroup.TasksMax": 917,
+  "context.CGroup.IOAccounting": 919,
+  "context.CGroup.IPAccounting": 919,
+  "context.CGroup.DevicePolicy": 919,
+  "context.CGroup.Delegate": 919,
+  "context.CGroup.ManagedOOMSwap": 919,
+  "context.CGroup.ManagedOOMMemoryPressure": 919,
+  "context.CGroup.ManagedOOMPreference": 919,
+  "context.CGroup.MemoryPressureWatch": 919,
+  "context.CGroup.MemoryPressureThresholdUSec": 919,
+  "context.CGroup.CPUPressureWatch": 919,
+  "context.CGroup.CPUPressureThresholdUSec": 919,
+  "context.CGroup.IOPressureWatch": 919,
+  "context.CGroup.IOPressureThresholdUSec": 919,
+  "context.CGroup.CoredumpReceive": 919,
+  "context.CGroup.CPUWeight": 1,
+  "context.Kill.KillMode": 917,
+  "context.Kill.KillSignal": 917,
+  "context.Kill.RestartKillSignal": 917,
+  "context.Kill.SendSIGHUP": 917,
+  "context.Kill.SendSIGKILL": 917,
+  "context.Kill.FinalKillSignal": 917,
+  "context.Kill.WatchdogSignal": 917,
+  "context.Exec.WorkingDirectory": 916,
+  "context.Exec.RootEphemeral": 916,
+  "context.Exec.RootImagePolicy": 916,
+  "context.Exec.MountImagePolicy": 916,
+  "context.Exec.ExtensionImagePolicy": 916,
+  "context.Exec.MountAPIVFS": 916,
+  "context.Exec.BindLogSockets": 916,
+  "context.Exec.ProtectProc": 916,
+  "context.Exec.ProcSubset": 916,
+  "context.Exec.DynamicUser": 916,
+  "context.Exec.CapabilityBoundingSet": 916,
+  "context.Exec.NoNewPrivileges": 916,
+  "context.Exec.Limits": 916,
+  "context.Exec.UMask": 916,
+  "context.Exec.CoredumpFilter": 916,
+  "context.Exec.KeyringMode": 916,
+  "context.Exec.OOMScoreAdjust": 916,
+  "context.Exec.TimerSlackNSec": 916,
+  "context.Exec.IgnoreSIGPIPE": 916,
+  "context.Exec.Nice": 916,
+  "context.Exec.CPUSchedulingPolicy": 916,
+  "context.Exec.CPUSchedulingPriority": 916,
+  "context.Exec.CPUSchedulingResetOnFork": 916,
+  "context.Exec.IOSchedulingClass": 916,
+  "context.Exec.IOSchedulingPriority": 916,
+  "context.Exec.MemoryTHP": 916,
+  "context.Exec.ProtectSystem": 916,
+  "context.Exec.ProtectHome": 916,
+  "context.Exec.RuntimeDirectoryPreserve": 916,
+  "context.Exec.PrivateTmp": 916,
+  "context.Exec.PrivateDevices": 916,
+  "context.Exec.PrivateNetwork": 916,
+  "context.Exec.PrivateIPC": 916,
+  "context.Exec.PrivatePIDs": 916,
+  "context.Exec.PrivateUsers": 916,
+  "context.Exec.ProtectHostname": 916,
+  "context.Exec.ProtectClock": 916,
+  "context.Exec.ProtectKernelTunables": 916,
+  "context.Exec.ProtectKernelModules": 916,
+  "context.Exec.ProtectKernelLogs": 916,
+  "context.Exec.ProtectControlGroups": 916,
+  "context.Exec.RestrictNamespaces": 916,
+  "context.Exec.DelegateNamespaces": 916,
+  "context.Exec.PrivatePBF": 916,
+  "context.Exec.BPFDelegateCommands": 916,
+  "context.Exec.BPFDelegateMaps": 916,
+  "context.Exec.BPFDelegatePrograms": 916,
+  "context.Exec.BPFDelegateAttachments": 916,
+  "context.Exec.LockPersonality": 916,
+  "context.Exec.MemoryDenyWriteExecute": 916,
+  "context.Exec.RestrictRealtime": 916,
+  "context.Exec.RestrictSUIDSGID": 916,
+  "context.Exec.RemoveIPC": 916,
+  "context.Exec.SystemCallErrorNumber": 916,
+  "context.Exec.Environment": 887,
+  "context.Exec.StandardInput": 916,
+  "context.Exec.StandardOutput": 916,
+  "context.Exec.StandardError": 916,
+  "context.Exec.LogLevelMax": 916,
+  "context.Exec.SyslogFacility": 916,
+  "context.Exec.SyslogLevel": 916,
+  "context.Exec.SyslogLevelPrefix": 916,
+  "context.Exec.UtmpMode": 916
+ }
+}
